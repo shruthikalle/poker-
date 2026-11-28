@@ -1,0 +1,20 @@
+Default branch: main
+Starting commit: a860e8fd681e4507d9cab8336bd56c34b470b4cb
+Starting tree: 66ce528dbfe349c6ce805e620a5ecb4b9fb89dad
+Reachable commits: 58
+No newer commits on fetched remote branches. Starting tree clean.
+
+Start the original checkout with its deterministic PDF fixture:
+  uv run --locked uvicorn launch:pdf --factory --app-dir evidence/browser-interface --host 127.0.0.1 --port 8044 --ws websockets-sansio --ws-max-size 4096 --no-access-log
+
+From the checkout with the probe, using locked dev dependencies:
+  uv run --locked python evidence/public-action-history/history_probe.py --expect absent
+
+Known actions: call 5, check, bet 10, raise pays 20, call 10
+Reconnect snapshot: hand 1, revision 6, turn, pot 60, street contributions 0/0
+Authoritative action history: absent
+
+Player B sent its commands without draining intermediate snapshots, then
+reconnected and explicitly requested a snapshot. The final public board
+and pot survived but the ordered actions and individual payments were
+absent. Missing reads are a controlled observation, not a production defect.
