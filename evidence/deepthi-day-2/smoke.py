@@ -2,6 +2,7 @@
 
 import argparse
 import json
+from functools import partial
 
 from httpx2 import Client
 from websockets.exceptions import ConnectionClosed
@@ -98,7 +99,7 @@ def ack(socket, request, revision, error=None):
     return received
 
 
-def views(sockets, deck, revision, phase, stacks, pot):
+def views(sockets, deck, revision, phase, stacks, pot, *, with_action_history):
     messages = {seat: receive(socket) for seat, socket in sockets.items()}
     count = {
         "preflop": 0,
@@ -111,7 +112,17 @@ def views(sockets, deck, revision, phase, stacks, pot):
     own = {"A": [deck[0], deck[2]], "B": [deck[1], deck[3]]}
     public = []
     for seat, message in messages.items():
-        assert set(message) == HAND_FIELDS, "snapshot contains unexpected fields"
+        expected_fields = HAND_FIELDS | (
+            {"action_history"} if with_action_history else set()
+        )
+        assert set(message) == expected_fields, "snapshot contains unexpected fields"
+        if with_action_history:
+            history = message["action_history"]
+            assert history and [event["seq"] for event in history] == list(
+                range(1, len(history) + 1)
+            )
+            hidden = own["A"] + own["B"] + list(deck[4 + count :])
+            assert all(json.dumps(card) not in json.dumps(history) for card in hidden)
         assert (
             message["type"],
             message["seat"],
@@ -145,20 +156,21 @@ def views(sockets, deck, revision, phase, stacks, pot):
     return public[0]
 
 
-def run_hand(sockets, deck, scenario):
-    initial = views(sockets, deck, 1, "preflop", (195, 190), 15)
+def run_hand(sockets, deck, scenario, *, with_action_history):
+    hand_views = partial(views, sockets, deck, with_action_history=with_action_history)
+    initial = hand_views(1, "preflop", (195, 190), 15)
     assert initial["contributions"] == {"A": 5, "B": 10}
     a, b = sockets["A"], sockets["B"]
 
     if scenario == "fold":
         ack(a, command("fold", "fold", 1), 2)
-        result = views(sockets, deck, 2, "finished", (195, 205), 0)["result"]
+        result = hand_views(2, "finished", (195, 205), 0)["result"]
         assert result == {"kind": "fold_win", "winner": "B"}, "incorrect fold result"
         return
 
     call = command("call", "call", 1)
     recorded = ack(a, call, 2)
-    views(sockets, deck, 2, "preflop", (190, 190), 20)
+    hand_views(2, "preflop", (190, 190), 20)
     assert ack(a, call, 2) == recorded
     ack(a, {**call, "action": "fold"}, 2, "REPLAY_CONFLICT")
     ack(b, command("stale", "check", 1), 2, "STALE_REVISION")
@@ -173,9 +185,7 @@ def run_hand(sockets, deck, scenario):
         outcome = ack(sockets[seat], request, revision + 1)
         final = phase == "showdown"
         stacks = (200, 200) if scenario == "tie" else (210, 190)
-        current = views(
-            sockets,
-            deck,
+        current = hand_views(
             revision + 1,
             phase,
             stacks if final else (190, 190),
@@ -196,7 +206,9 @@ def main():
     parser.add_argument(
         "--scenario", choices=("showdown", "fold", "tie"), default="showdown"
     )
-    scenario = parser.parse_args().scenario
+    parser.add_argument("--with-action-history", action="store_true")
+    args = parser.parse_args()
+    scenario = args.scenario
     deck = fixed_deck(scenario)
     with Client(base_url=HTTP, timeout=3, trust_env=False) as client:
         health = client.get("/health")
@@ -239,7 +251,12 @@ def main():
             assert guest["session_token"] != host["session_token"]
             with connect(WS, proxy=None, open_timeout=3, close_timeout=1) as b:
                 authenticate(b, guest["session_token"])
-                run_hand({"A": a, "B": b}, deck, scenario)
+                run_hand(
+                    {"A": a, "B": b},
+                    deck,
+                    scenario,
+                    with_action_history=args.with_action_history,
+                )
     print(f"{scenario} gameplay smoke passed")
 
 

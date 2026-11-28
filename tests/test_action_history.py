@@ -258,6 +258,22 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual(restored["action_history"], view["action_history"])
         self.assertNotIn("private-command", json.dumps(restored["action_history"]))
 
+    def test_repeated_hands_keep_only_the_current_deal_and_actions(self):
+        hand = Hand()
+        for number in range(1, 13):
+            opening = hand.view()
+            self.assertEqual(opening["hand_id"], number)
+            self.assertEqual(
+                [event["seq"] for event in opening["action_history"]], [1, 2, 3]
+            )
+            finished = hand.move(opening["actor"], "fold")
+            self.assertEqual(len(finished), 5)
+            revision = finished[-1]["revision"]
+            hand.send("A", ready("ready-a", revision, number))
+            hand.send("B", ready("ready-b", revision + 1, number))
+        self.assertEqual(hand.view()["hand_id"], 13)
+        self.assertEqual(len(hand.view()["action_history"]), 3)
+
     def test_exception_during_projection_does_not_commit_or_consume_command(self):
         hand = Hand()
         before = hand.rooms.snapshot()

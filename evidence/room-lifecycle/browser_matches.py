@@ -82,6 +82,7 @@ def assert_lobby(page):
     expect(page.locator("#room-code")).to_have_text("")
     expect(page.locator("#result-title")).to_have_text("")
     expect(page.locator("#your-cards .face")).to_have_count(0)
+    expect(page.locator("#history-scroll li")).to_have_count(0)
     assert page.evaluate("key => sessionStorage.getItem(key) === null", STORAGE)
 
 
