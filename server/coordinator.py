@@ -6,12 +6,13 @@ from dataclasses import dataclass, replace
 from logging import getLogger
 from typing import TypeVar
 
-from poker.engine import Player, apply_action, legal_actions
+from poker.engine import GameState, Player, apply_action, legal_actions
 from poker.rooms import Room, RoomManager
 
 from .clock import Clock, MonotonicClock
 from .commands import ActionCommand, Command
 from .connections import Connection, ConnectionRegistry
+from .history import match_event, transition_events
 from .timers import (
     DISCONNECT_GRACE,
     TURN_DURATION,
@@ -248,8 +249,7 @@ class GameCoordinator:
             return
         result = self._timing.disconnect_result(now)
         if result is not None:
-            self._set_timing(self._timing.finish(result, now))
-            self._publish_game(room, now)
+            self._finish_match(room, result, now)
             return
         deadline = self._timing.turn_deadline
         if deadline is None or deadline > now:
@@ -265,13 +265,8 @@ class GameCoordinator:
         if not transition.accepted or transition.state == hand:
             self._timing_failure(room, now)
             return
-        committed = self._rooms.commit_hand(room, transition.state)
-        timing = self._timing.with_hand(transition.state, now, self._turn_duration)
-        self._set_timing(
-            replace(
-                timing,
-                last_automatic_action=AutomaticAction(hand.hand_number, actor, move),
-            )
+        committed = self._commit_transition(
+            room, transition.state, actor, move, now, automatic=True
         )
         self._publish_game(committed, now)
 
@@ -279,8 +274,50 @@ class GameCoordinator:
         logger.error(
             "Engine rejected its automatic action at revision %d", room.revision
         )
-        self._set_timing(self._timing.finish(MatchResult("engine_error", None), now))
-        self._publish_game(room, now)
+        self._finish_match(room, MatchResult("engine_error", None), now)
+
+    def _finish_match(self, room: Room, result: MatchResult, now: int) -> None:
+        hand = room.hand
+        assert hand is not None
+        timing = self._timing.finish(result, now)
+        history = room.action_history
+        history += (match_event(history, hand, room.revision, result),)
+        committed = self._rooms.commit_hand(room, hand, history=history)
+        self._set_timing(timing)
+        self._publish_game(committed, now)
+
+    def _commit_transition(
+        self,
+        room: Room,
+        hand: GameState,
+        seat: Player,
+        action: str,
+        now: int,
+        *,
+        automatic: bool = False,
+    ) -> Room:
+        before = room.hand
+        assert before is not None
+        if hand == before:
+            return room
+        revision = room.revision + 1
+        timing = self._timing.with_hand(hand, now, self._turn_duration)
+        if automatic:
+            assert action in ("check", "fold")
+            timing = replace(
+                timing,
+                last_automatic_action=AutomaticAction(before.hand_number, seat, action),
+            )
+        history = transition_events(
+            before, hand, revision, seat, action, automatic=automatic
+        )
+        if before.hand_number == hand.hand_number:
+            history = room.action_history + history
+        if timing.result is not None:
+            history += (match_event(history, hand, revision, timing.result),)
+        committed = self._rooms.commit_hand(room, hand, history=history)
+        self._set_timing(timing)
+        return committed
 
     def tick(self, generation: int | None = None) -> None:
         with self._rooms.synchronized():
@@ -347,7 +384,7 @@ class GameCoordinator:
             elif command.expected_revision != room.revision:
                 error = "STALE_REVISION"
             else:
-                updated, error = self._apply(room, seat, command)
+                updated, error = self._apply(room, seat, command, now)
 
             outcome = Acknowledgment(
                 command.hand_id,
@@ -370,23 +407,20 @@ class GameCoordinator:
 
             connection.offer(outcome.message())
             if updated is not room:
-                self._set_timing(
-                    self._timing.with_hand(updated.hand, now, self._turn_duration)
-                )
                 self._publish_game(updated, now)
             elif error in {"WRONG_HAND", "STALE_REVISION"}:
                 connection.offer(self._view(room, seat, now))
             self._sync_presence(now)
 
     def _apply(
-        self, room: Room, seat: Player, command: Command
+        self, room: Room, seat: Player, command: Command, now: int
     ) -> tuple[Room, str | None]:
         hand = room.hand
         assert hand is not None
         action = command.action if isinstance(command, ActionCommand) else "ready"
         result = apply_action(hand, seat, action)
         if result.accepted:
-            return self._rooms.commit_hand(room, result.state), None
+            return self._commit_transition(room, result.state, seat, action, now), None
         if hand.match_winner is not None:
             return room, "MATCH_COMPLETE"
         if isinstance(command, ActionCommand):

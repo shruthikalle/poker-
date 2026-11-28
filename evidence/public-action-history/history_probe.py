@@ -91,6 +91,40 @@ def run(port, expected):
         has_history = "action_history" in recovered
         assert has_history == (expected == "present"), "unexpected history contract"
         print(f"Authoritative action history: {'present' if has_history else 'absent'}")
+        if has_history:
+            history = recovered["action_history"]
+            assert history == after["action_history"]
+            assert [event["seq"] for event in history] == list(range(1, 11))
+            assert [event["kind"] for event in history] == [
+                "hand_started",
+                "blind_posted",
+                "blind_posted",
+                "action",
+                "action",
+                "board_revealed",
+                "action",
+                "action",
+                "action",
+                "board_revealed",
+            ]
+            paid = [
+                (event["action"], event["amount"], event["pot"])
+                for event in history
+                if event["kind"] == "action"
+            ]
+            assert paid == [
+                ("call", 5, 20),
+                ("check", 0, 20),
+                ("bet", 10, 30),
+                ("raise", 20, 50),
+                ("call", 10, 60),
+            ]
+            assert [
+                event["cards"] for event in history if event["kind"] == "board_revealed"
+            ] == [["Ah", "Kh", "Qh"], ["Jc"]]
+            print(
+                f"Recovered {len(history)} identical events on both seats, ordered payments {paid}"
+            )
 
 
 if __name__ == "__main__":

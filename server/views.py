@@ -30,6 +30,12 @@ def player_view(
     if hand is None:
         return view
 
+    if timing is not None:
+        view["action_history"] = [
+            event.wire(sequence)
+            for sequence, event in enumerate(room.action_history, 1)
+        ]
+
     index = 0 if seat == "A" else 1
     actions = legal_actions(hand, seat)
     if timing is not None and (timing.result is not None or not all(timing.presence)):

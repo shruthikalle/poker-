@@ -148,7 +148,11 @@ class PolicyTests(unittest.TestCase):
     def test_competing_acknowledgments_and_releases_retire_exactly_once(self):
         table = Table()
         initial = table.play()
-        table.complete()
+        terminal = table.complete()
+        self.assertIs(terminal.hand, initial.hand)
+        self.assertEqual(terminal.revision, initial.revision)
+        self.assertEqual(terminal.action_history[:-1], initial.action_history)
+        self.assertEqual(terminal.action_history[-1].kind, "match_ended")
 
         def compete(release):
             barrier = Barrier(2)
@@ -164,7 +168,7 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(
             table.frames()[-1]["room_release"]["acknowledged"], {"A": True, "B": True}
         )
-        self.assertIs(table.rooms.snapshot(), initial)
+        self.assertIs(table.rooms.snapshot(), terminal)
         compete(True)
         self.assertIsNone(table.rooms.snapshot())
         self.assertEqual(table.rooms.generation, 1)

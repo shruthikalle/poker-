@@ -11,6 +11,8 @@ from secrets import compare_digest, token_bytes, token_urlsafe
 from threading import RLock
 from typing import Literal
 
+from server.history import History, deal_events
+
 from .engine import GameState, Player, Ruleset, new_game
 
 RoomStatus = Literal["waiting", "ready"]
@@ -65,6 +67,7 @@ class Room:
     hand: GameState | None = field(default=None, repr=False)
     revision: int = 0
     generation: int = 0
+    action_history: History = ()
 
     @property
     def status(self) -> RoomStatus:
@@ -201,13 +204,15 @@ class RoomManager:
             else:
                 raise RuntimeError("could not generate a unique session token")
 
+            hand = new_game(
+                bet_unit=room.bet_unit, deck=self._deck, ruleset=self._ruleset
+            )
             joined = replace(
                 room,
                 seat_b_token=token,
-                hand=new_game(
-                    bet_unit=room.bet_unit, deck=self._deck, ruleset=self._ruleset
-                ),
+                hand=hand,
                 revision=1,
+                action_history=deal_events(hand, 1),
             )
             self._room = joined
             return Admission(joined.code, "B", token, joined.bet_unit, joined.status)
@@ -233,13 +238,23 @@ class RoomManager:
         with self._lock:
             yield
 
-    def commit_hand(self, current: Room, hand: GameState) -> Room:
-        """Commit an engine transition inside the same room transaction."""
+    def commit_hand(
+        self, current: Room, hand: GameState, *, history: History | None = None
+    ) -> Room:
+        """Publish the staged hand and its public events in a single room value."""
         with self._lock:
             if current is not self._room or current.hand is None:
                 raise RuntimeError("room transition requires the current dealt hand")
-            if hand != current.hand:
-                self._room = replace(current, hand=hand, revision=current.revision + 1)
+            changed = hand != current.hand
+            if changed or history is not None:
+                self._room = replace(
+                    current,
+                    hand=hand,
+                    revision=current.revision + changed,
+                    action_history=current.action_history
+                    if history is None
+                    else history,
+                )
             return self._room
 
     def retire(self, current: Room) -> None:

@@ -131,6 +131,10 @@ class GenerationAdmissionTests(unittest.TestCase):
             self.assertIsNone(active["match_result"])
             self.assertNotIn("room_release", active)
             self.assertIsNone(active["last_automatic_action"])
+            self.assertEqual(
+                [event["kind"] for event in active["action_history"]],
+                ["hand_started", "blind_posted", "blind_posted"],
+            )
             self.assertEqual(active["disconnect_grace"], {"A": None, "B": None})
             self.assertEqual(active["turn_clock"]["remaining_ms"], 30_000)
         receive(a, lambda frame: frame.get("lifecycle") == "paused")
@@ -139,6 +143,8 @@ class GenerationAdmissionTests(unittest.TestCase):
         )
         terminal = receive(a, lambda frame: frame.get("lifecycle") == "complete")
         self.assertEqual(terminal["match_result"], {"reason": "forfeit", "winner": "A"})
+        self.assertEqual(terminal["action_history"][:-1], active["action_history"])
+        self.assertEqual(terminal["action_history"][-1]["kind"], "match_ended")
         self.assertEqual(terminal["pot"], 15)
         self.assertIsNone(terminal["result"])
         b = stack.enter_context(self.client.websocket_connect("/ws"))
