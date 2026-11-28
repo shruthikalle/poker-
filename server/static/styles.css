@@ -79,6 +79,14 @@ dt { font-size: .75rem; color: var(--muted); } dd { margin: .25rem 0 0; font-wei
 .action-grid { display: grid; grid-template-columns: repeat(2,1fr); gap: .4rem; }
 .result { border-color: #9c814b; }
 #reconnect { margin-top: .75rem; }
+.history { margin-top: 1.15rem; }
+.history h2 { margin-bottom: .55rem; }
+.history-scroll { max-block-size: 16rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.history-street { border-top: 1px solid var(--line); padding: .65rem .2rem; }
+.history-street h3 { color: var(--gold); font-size: .87rem; margin: 0 0 .35rem; }
+.history-street ol { list-style: none; margin: 0; padding: 0; }
+.history-street li { line-height: 1.55; padding: .18rem 0; overflow-wrap: anywhere; }
+.history-meta, #history-status { color: var(--muted); font-size: .9rem; }
 dialog { width: min(calc(100vw - 2rem), 30rem); padding: 1.3rem; border: 1px solid var(--line); background: var(--panel); color: inherit; border-radius: .75rem; }
 dialog::backdrop { background: #070e0bc9; }
 .dialog-actions { display: flex; justify-content: end; gap: .5rem; }

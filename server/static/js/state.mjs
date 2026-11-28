@@ -1,6 +1,15 @@
 const seats = ["A", "B"];
 export const moves = ["fold", "check", "call", "bet", "raise"];
 const phases = ["preflop", "flop", "turn", "river", "showdown", "finished"];
+const historyStreets = phases.slice(0, 4);
+const historyFields = {
+  hand_started: ["dealer"],
+  blind_posted: ["seat", "blind", "amount", "pot"],
+  action: ["seat", "action", "amount", "pot", "automatic"],
+  board_revealed: ["cards"],
+  hand_settled: ["outcome", "winner", "pot", "payout_a", "payout_b"],
+  match_ended: ["reason", "winner", "pot"],
+};
 const lifecycles = ["waiting", "awaiting_players", "active", "paused", "between_hands", "complete"];
 const cardPattern = /^[2-9TJQKA][cdhs]$/;
 const idPattern = /^[A-Za-z0-9_-]{1,64}$/;
@@ -19,6 +28,51 @@ function validResult(result) {
   if (!record(result)) return false;
   if (result.kind === "showdown_tie") return result.winner === null;
   return ["showdown_win", "fold_win"].includes(result.kind) && seats.includes(result.winner);
+}
+
+function validHistoryEvent(event, street) {
+  const {kind, seat, amount, pot, winner} = event;
+  if (typeof kind !== "string" || !Object.hasOwn(historyFields, kind)) return false;
+  const fields = historyFields[kind];
+  if (Object.keys(event).length !== 4 + fields.length || !fields.every(key => Object.hasOwn(event, key))) return false;
+  switch (kind) {
+    case "hand_started":
+      return street === 0 && seats.includes(event.dealer);
+    case "blind_posted":
+      return street === 0 && seats.includes(seat) && ["small", "big"].includes(event.blind) && positive(amount) && count(pot) && pot >= amount;
+    case "action":
+      return seats.includes(seat) && moves.includes(event.action) && count(amount) && count(pot) && pot >= amount &&
+        (event.action === "fold" || event.action === "check" ? amount === 0 : amount > 0) &&
+        typeof event.automatic === "boolean" && (!event.automatic || ["fold", "check"].includes(event.action));
+    case "board_revealed":
+      return street > 0 && cards(event.cards, street === 1 ? 3 : 1);
+    case "hand_settled":
+      return (event.outcome === "showdown" ? street === 3 && seatOrNull(winner) : event.outcome === "fold" && seats.includes(winner)) &&
+        count(event.payout_a) && count(event.payout_b) && positive(pot) && event.payout_a + event.payout_b === pot;
+    case "match_ended":
+      return count(pot) && (["engine", "forfeit"].includes(event.reason) ? seats.includes(winner) :
+        ["both_absent", "closed"].includes(event.reason) && winner === null);
+  }
+}
+
+function validHistory(history, frame) {
+  if (!Array.isArray(history) || history.length < 3 || history.length > 31) return false;
+  let latestRevision = 0, latestStreet = 0;
+  const board = [];
+  for (const [index, event] of history.entries()) {
+    if (!record(event) || event.seq !== index + 1 || !positive(event.revision) ||
+        event.revision < latestRevision || event.revision > frame.revision) return false;
+    const street = historyStreets.indexOf(event.street);
+    if (street < latestStreet || !validHistoryEvent(event, street)) return false;
+    latestRevision = event.revision;
+    latestStreet = street;
+    if (event.kind === "board_revealed") board.push(...event.cards);
+  }
+  const [start, small, big] = history;
+  return start.kind === "hand_started" && start.dealer === frame.button &&
+    small.kind === "blind_posted" && small.blind === "small" && small.seat === start.dealer &&
+    big.kind === "blind_posted" && big.blind === "big" && big.seat !== start.dealer &&
+    board.length === frame.board.length && board.every((card, index) => card === frame.board[index]);
 }
 
 export function readSnapshot(frame, seat) {
@@ -52,7 +106,8 @@ export function readSnapshot(frame, seat) {
       !seats.includes(automatic.seat) || !["fold", "check"].includes(automatic.action) ||
       automatic.source !== "server" || automatic.reason !== "turn_timeout")) return null;
   if (frame.status === "waiting") {
-    return frame.lifecycle === "waiting" && frame.revision === 0 && frame.hand_id === undefined ? frame : null;
+    return frame.lifecycle === "waiting" && frame.revision === 0 && frame.hand_id === undefined &&
+      frame.action_history === undefined ? frame : null;
   }
   if (frame.status !== "ready" || frame.lifecycle === "waiting" || !positive(frame.hand_id) ||
       !phases.includes(frame.phase) || !seats.includes(frame.button) || !seatOrNull(frame.actor) ||
@@ -67,6 +122,7 @@ export function readSnapshot(frame, seat) {
       (frame.phase !== "showdown" || frame.pot !== 0 || frame.result.kind === "fold_win" ||
        (terminal && terminal.reason !== "engine") ||
        !pair(frame.result.showdown_hole_cards, value => cards(value, 2)))) return null;
+  if (frame.action_history !== undefined && !validHistory(frame.action_history, frame)) return null;
   return frame;
 }
 
@@ -84,6 +140,7 @@ export function acceptsSnapshot(current, incoming) {
   return incoming.revision >= current.revision &&
     incoming.lifecycle_revision >= current.lifecycle_revision &&
     (incoming.hand_id ?? 0) >= (current.hand_id ?? 0) &&
+    (incoming.hand_id !== current.hand_id || (incoming.action_history?.length ?? 0) >= (current.action_history?.length ?? 0)) &&
     (!current.match_result || incoming.match_result?.reason === current.match_result.reason &&
       incoming.match_result.winner === current.match_result.winner);
 }

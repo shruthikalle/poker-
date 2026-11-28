@@ -18,6 +18,9 @@ const lifecycleLabels = {
   paused: "Hand paused", between_hands: "Between hands", complete: "Match complete",
 };
 const cardGroups = new WeakMap();
+const historyMoves = {check: "checked", call: "called", bet: "bet", raise: "raised", fold: "folded"};
+let renderedHistoryHand = null;
+let renderedHistoryCount = 0;
 
 export const byId = id => document.getElementById(id);
 function text(id, value) {
@@ -90,8 +93,74 @@ function handResult(view) {
   return null;
 }
 
+function historyLabel(event) {
+  const {seat, kind, amount, pot, winner} = event;
+  switch (kind) {
+    case "hand_started": return [`Player ${event.dealer} started as dealer`];
+    case "blind_posted": return [`Player ${seat} posted the ${event.blind} blind`, `${amount} chips paid · Pot ${pot}`];
+    case "action": return [
+      `Player ${seat} ${historyMoves[event.action]}${event.automatic ? " (automatic)" : ""}`,
+      `${amount ? `${amount} chips paid · ` : ""}Pot ${pot}`,
+    ];
+    case "board_revealed": return [`${streets[event.street]} revealed`, event.cards.map(([rank, suit]) => `${ranks[rank] ?? rank} of ${suits[suit][1]}`).join(", ")];
+    case "hand_settled": return [
+      winner ? `Player ${winner} won ${event.outcome === "fold" ? "by fold" : "at showdown"}` : "Showdown tie",
+      `${pot} chips awarded · Player A +${event.payout_a} · Player B +${event.payout_b}`,
+    ];
+    case "match_ended": return [
+      winner ? `Player ${winner} won the match${event.reason === "forfeit" ? " by forfeit" : ""}` : "Match closed without a winner",
+      pot ? `${pot} chips remain unawarded` : "",
+    ];
+  }
+}
+
+function renderHistory(view, status) {
+  const history = view?.action_history;
+  const panel = byId("action-history");
+  const region = byId("history-scroll");
+  panel.hidden = !history;
+  if (!history || renderedHistoryHand !== view.hand_id) {
+    if (renderedHistoryHand !== null) region.replaceChildren();
+    renderedHistoryHand = history ? view.hand_id : null;
+    renderedHistoryCount = 0;
+    region.scrollTop = 0;
+  }
+  if (!history) {
+    text("history-title", "Action history");
+    return;
+  }
+  text("history-title", `Action history · Hand ${view.hand_id}`);
+  byId("history-status").hidden = status === "connected";
+  for (const event of history.slice(renderedHistoryCount)) {
+    let group = region.lastElementChild;
+    if (group?.dataset.street !== event.street) {
+      group = document.createElement("section");
+      group.className = "history-street";
+      group.dataset.street = event.street;
+      const heading = document.createElement("h3");
+      heading.textContent = streets[event.street];
+      const list = document.createElement("ol");
+      list.setAttribute("role", "list");
+      group.append(heading, list);
+      region.append(group);
+    }
+    const entry = document.createElement("li");
+    const [label, detail] = historyLabel(event);
+    entry.textContent = label;
+    if (detail) {
+      const meta = document.createElement("span");
+      meta.className = "history-meta";
+      meta.textContent = ` · ${detail}`;
+      entry.append(meta);
+    }
+    group.lastElementChild.append(entry);
+  }
+  renderedHistoryCount = history.length;
+}
+
 export function renderTable(state) {
   const {session, snapshot: view, status, pending, recovering} = state;
+  renderHistory(session ? view : null, status);
   byId("landing").hidden = Boolean(session);
   byId("game").hidden = !session;
   byId("connection-label").hidden = !session;

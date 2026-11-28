@@ -49,6 +49,30 @@ test("decoder rejects malformed and unsafe frame shapes", () => {
   }
 });
 
+test("action history validates the event allowlist, sequence, and public board", () => {
+  const start = [
+    {kind: "hand_started", seq: 1, revision: 1, street: "preflop", dealer: "A"},
+    {kind: "blind_posted", seq: 2, revision: 1, street: "preflop", seat: "A", blind: "small", amount: 5, pot: 5},
+    {kind: "blind_posted", seq: 3, revision: 1, street: "preflop", seat: "B", blind: "big", amount: 10, pot: 15},
+  ];
+  const initial = snapshot({action_history: start});
+  assert.deepEqual(readSnapshot(initial, "A"), initial);
+  const call = {kind: "action", seq: 4, revision: 2, street: "preflop", seat: "A", action: "call", amount: 5, pot: 20, automatic: false};
+  const check = {kind: "action", seq: 5, revision: 3, street: "preflop", seat: "B", action: "check", amount: 0, pot: 20, automatic: true};
+  const board = {kind: "board_revealed", seq: 6, revision: 3, street: "flop", cards: ["Ah", "Kh", "Qh"]};
+  const flop = snapshot({revision: 3, phase: "flop", board: board.cards, action_history: [...start, call, check, board]});
+  assert.deepEqual(readSnapshot(flop, "A"), flop);
+  for (const invalid of [{...board, seq: 5}, {...board, revision: 8}, {...board, street: "river"},
+    {...board, cards: ["9h", "Kh", "Qh"]}, {...board, private: "9h"}]) {
+    assert.equal(readSnapshot({...flop, action_history: [...start, call, check, invalid]}, "A"), null);
+  }
+  assert.equal(readSnapshot({...initial, action_history: [...start, {...call, kind: {toString: null}}]}, "A"), null);
+  assert.ok(acceptsSnapshot(initial, flop));
+  assert.ok(!acceptsSnapshot(flop, {...flop, action_history: start}));
+  assert.ok(!acceptsSnapshot(flop, {...flop, action_history: undefined}));
+  assert.ok(acceptsSnapshot(flop, {...flop, hand_id: 2, revision: 9, action_history: start}));
+});
+
 test("terminal controls require the current socket and the server eligibility sample", () => {
   const terminal = snapshot({lifecycle: "complete", lifecycle_revision: 3,
     match_result: {reason: "forfeit", winner: "A"},
