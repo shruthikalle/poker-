@@ -11,7 +11,7 @@ from playwright.sync_api import expect, sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "public-action-history"))
 from browser_checks import advance_clock, button, play, seat_players  # noqa: E402
-from browser_smoke import observe_wire, server, wait_text  # noqa: E402
+from browser_smoke import lost_ack_router, observe_wire, server, wait_text  # noqa: E402
 
 
 def completed(page, count):
@@ -193,8 +193,17 @@ def full(browser):
         )
         scroll.press("End")
         expect(scroll).to_have_attribute("data-keyboard-scroll", "yes")
+        next_hand(a, b, 53)
+        peer_scroll = b.get_by_role("region", name="Completed hands")
+        peer_scroll.focus()
+        peer_scroll.evaluate("node => { node.scrollTop = 250; }")
+        button(a, "Fold").click()
+        completed(b, 53)
+        expect(peer_scroll).to_be_focused()
+        assert peer_scroll.evaluate("node => node.scrollTop > 0")
+        expect(archive(b).first).to_contain_text("Hand 4 ·")
         print(
-            "PASS 52 legal settlements, 50 retained after refresh, six viewport widths, 200% text, keyboard archive scrolling"
+            "PASS 53 legal settlements, 50 retained after refresh, six viewport widths, 200% text, keyboard scrolling and preserved focus on eviction"
         )
         print(
             f"Recovered browser WebSocket snapshot: {packed_bytes} compact serialized bytes"
@@ -225,12 +234,36 @@ def tie(browser):
         print("PASS known legacy tie, split pot, zero net and tie count")
 
 
+def lost_settlement(browser):
+    with (
+        server("public_history") as base,
+        browser.new_context() as ac,
+        browser.new_context() as bc,
+    ):
+        a, b = ac.new_page(), bc.new_page()
+        transmitted = []
+        lost_ack_router(transmitted)(a)
+        for page in (a, b):
+            page.goto(base)
+        seat_players(a, b)
+        button(a, "Fold").click()
+        completed(b, 1)
+        completed(a, 1)
+        expect(button(a, "Ready")).to_be_enabled()
+        assert len(transmitted) == 2 and transmitted[0] == transmitted[1]
+        for page in (a, b):
+            expect(archive(page)).to_have_count(1)
+        print(
+            "PASS dropped settlement acknowledgment, exact replay, one summary on each seat"
+        )
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     engines = ("chromium", "firefox", "webkit")
     parser.add_argument("--browser", choices=engines, default="chromium")
     parser.add_argument("--peer", choices=engines)
-    parser.add_argument("--extra", choices=("full", "tie"))
+    parser.add_argument("--extra", choices=("full", "tie", "lost-settlement"))
     args = parser.parse_args()
     with sync_playwright() as playwright, ExitStack() as stack:
         first = stack.enter_context(getattr(playwright, args.browser).launch())
@@ -247,5 +280,7 @@ if __name__ == "__main__":
             full(first)
         elif args.extra == "tie":
             tie(first)
+        elif args.extra == "lost-settlement":
+            lost_settlement(first)
         else:
             run(first, second)

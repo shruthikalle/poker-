@@ -23,6 +23,8 @@ After a match ends, use **Acknowledge result**. With both seats acknowledged, ei
 
 The **Action history** panel shows the current hand's blinds, betting actions, public cards, and results in order. It shows the chips paid by each action and labels server timeouts. Both seats recover the same history on refresh or reconnect. The next deal starts a fresh history.
 
+**Match history** keeps the latest 50 settled hands and shows cumulative wins, ties, net chips, and the largest awarded pot. The pot describes what the table awarded, while net chips show what you gained or lost in the hand. The archive stays available through reconnect and clears when the room is released.
+
 ## Architecture
 
 - [Engine](poker/engine.py): immutable state, legal actions, betting, burns, showdown, and payout. `ruleset="pdf"` selects the project rules; `ruleset="legacy"` retains older fixtures.
@@ -57,6 +59,8 @@ That fixture independently checks two browser seats, private cards, board progre
 The [room lifecycle checks](evidence/room-lifecycle/verification.md) reproduce terminal retention, three consecutive browser matches in one process, and generation-scoped admission recovery across 25 rollovers.
 
 The [public action history verification](evidence/public-action-history/verification.md) includes the live reconnect comparison, independently calculated payment and settlement checks, and browser verification.
+
+The [match history verification](evidence/match-history/verification.md) covers exact payouts, retention beyond 50 hands, cross-browser recovery, and the installed wheel.
 
 The [PDF Day 9 simulation](evidence/pdf-rules/day9-notes.md) records 1,000 seeded hands. [Day 10 evidence](evidence/pdf-rules/day10-notes.md) covers the true baseline, rejected-action transition decision, and session recovery. [Day 11 evidence](evidence/pdf-rules/day11-notes.md) covers mutation checks and live private snapshots. [Day 12 verification](evidence/pdf-rules/day12-verification.md) records the final regression, browser run, and clean-checkout package audit.
 

@@ -304,6 +304,35 @@ Under the existing rules, a PDF hand can produce at most 31 entries and
 a legacy hand at most 27. Waiting, HTTP admission, and lobby frames keep
 their existing shapes. See the [bound and accounting proof](../evidence/public-action-history/design.md).
 
+### Completed hands and match statistics
+
+Dealt gameplay snapshots also include `completed_hands` and
+`match_statistics`. Both seats receive the same values. Waiting, HTTP,
+and lobby-only frames keep their existing shapes.
+
+`completed_hands` is ordered oldest first. Each summary has `hand_id`,
+`dealer`, settlement `revision` and `street`, `outcome` (`fold` or
+`showdown`), `winner` (null for a tie), `automatic` (true for a timeout
+fold), awarded `pot`, `payouts`, `starting_stacks`, `ending_stacks`,
+`net`, and `board`. Chip pairs use `A` and `B` keys. Starting stacks
+are measured before blinds. Payouts are gross awards and net is ending
+stack minus starting stack. Only revealed community cards are retained.
+
+`match_statistics` contains `completed`, `wins` by seat, `ties`,
+`showdowns`, `folds`, `automatic_folds`, cumulative `net` by seat,
+`largest_pot`, `retained`, and `evicted`. The server records a summary
+with its authoritative settlement and updates statistics in the same
+room transaction. Accepted retries recover the previous result. Ready,
+presence, and transport-only match endings add no completed hand. An
+interrupted pot does not count as a realized win or loss.
+
+The room retains at most 50 completed summaries. Eviction never changes
+cumulative statistics. Reconnect receives the full retained archive and
+statistics at the current revision. New hands preserve them. Terminal
+rooms keep them until explicit release. A fresh room generation starts
+empty. The in-memory archive contains no historical hole cards, private
+identifiers, or historical action logs.
+
 ### Command replay
 
 The replay key is `(seat, hand_id, action_id)`. Compare the full validated
