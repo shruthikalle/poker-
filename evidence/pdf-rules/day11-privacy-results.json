@@ -1,0 +1,25 @@
+{
+  "scenario": "PDF first hand, before the flop",
+  "controlled_raw_engine_state": {
+    "opponent_cards": [
+      "Ts",
+      "3c"
+    ],
+    "unrevealed_cards": 48,
+    "contains_deck_field": true,
+    "contains_other_token": false
+  },
+  "live_seat_a_snapshot": {
+    "opponent_cards": [],
+    "unrevealed_cards": 0,
+    "contains_deck_field": false,
+    "contains_other_token": false
+  },
+  "live_seat_b_snapshot": {
+    "opponent_cards": [],
+    "unrevealed_cards": 0,
+    "contains_deck_field": false,
+    "contains_other_token": false
+  },
+  "decision": "keep explicit per-seat serialization"
+}
