@@ -1,0 +1,15 @@
+{
+  "baseline_sha": "c29badee2f21e6542c67a176304460b14cea13b6",
+  "baseline_files": [
+    "README.md"
+  ],
+  "baseline_pdf_hand_capability": "missing: no engine or executable check",
+  "current_pdf_hand": {
+    "stacks": [
+      495,
+      490
+    ],
+    "pot": 15,
+    "actor": "A"
+  }
+}
