@@ -308,14 +308,22 @@ class GameCoordinator:
                 timing,
                 last_automatic_action=AutomaticAction(before.hand_number, seat, action),
             )
-        history = transition_events(
+        events = transition_events(
             before, hand, revision, seat, action, automatic=automatic
         )
+        archive = room.match_archive
         if before.hand_number == hand.hand_number:
-            history = room.action_history + history
+            history = room.action_history + events
+            if events and events[-1].kind == "hand_settled":
+                archive = archive.settle(hand, events[-1], automatic=automatic)
+        else:
+            history = events
+            archive = archive.deal(hand)
         if timing.result is not None:
             history += (match_event(history, hand, revision, timing.result),)
-        committed = self._rooms.commit_hand(room, hand, history=history)
+        committed = self._rooms.commit_hand(
+            room, hand, history=history, archive=archive
+        )
         self._set_timing(timing)
         return committed
 

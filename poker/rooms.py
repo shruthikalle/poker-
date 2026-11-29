@@ -12,6 +12,7 @@ from threading import RLock
 from typing import Literal
 
 from server.history import History, deal_events
+from server.match_history import MatchArchive
 
 from .engine import GameState, Player, Ruleset, new_game
 
@@ -68,6 +69,7 @@ class Room:
     revision: int = 0
     generation: int = 0
     action_history: History = ()
+    match_archive: MatchArchive = MatchArchive()
 
     @property
     def status(self) -> RoomStatus:
@@ -213,6 +215,7 @@ class RoomManager:
                 hand=hand,
                 revision=1,
                 action_history=deal_events(hand, 1),
+                match_archive=room.match_archive.deal(hand),
             )
             self._room = joined
             return Admission(joined.code, "B", token, joined.bet_unit, joined.status)
@@ -239,7 +242,12 @@ class RoomManager:
             yield
 
     def commit_hand(
-        self, current: Room, hand: GameState, *, history: History | None = None
+        self,
+        current: Room,
+        hand: GameState,
+        *,
+        history: History | None = None,
+        archive: MatchArchive | None = None,
     ) -> Room:
         """Publish the staged hand and its public events in a single room value."""
         with self._lock:
@@ -254,6 +262,7 @@ class RoomManager:
                     action_history=current.action_history
                     if history is None
                     else history,
+                    match_archive=current.match_archive if archive is None else archive,
                 )
             return self._room
 

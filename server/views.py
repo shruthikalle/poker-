@@ -35,6 +35,10 @@ def player_view(
             event.wire(sequence)
             for sequence, event in enumerate(room.action_history, 1)
         ]
+        view["completed_hands"] = [
+            summary.wire() for summary in room.match_archive.hands
+        ]
+        view["match_statistics"] = room.match_archive.statistics()
 
     index = 0 if seat == "A" else 1
     actions = legal_actions(hand, seat)

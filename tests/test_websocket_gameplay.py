@@ -119,9 +119,14 @@ class GameplaySocketTests(unittest.TestCase):
         ]
         for seat, view in views.items():
             self.assertEqual(
-                set(view), HAND_FIELDS | TIMING_FIELDS | {"action_history"}
+                set(view),
+                HAND_FIELDS
+                | TIMING_FIELDS
+                | {"action_history", "completed_hands", "match_statistics"},
             )
             self.assertEqual(view["action_history"], views["A"]["action_history"])
+            self.assertEqual(view["completed_hands"], views["A"]["completed_hands"])
+            self.assertEqual(view["match_statistics"], views["A"]["match_statistics"])
             self.assertTrue(view["action_history"])
             self.assertEqual(view["type"], "snapshot")
             self.assertEqual(view["status"], "ready")
