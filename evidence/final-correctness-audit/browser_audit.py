@@ -335,21 +335,21 @@ def installed_app(browser, url):
         expect(a.get_by_role("heading", name="Waiting for opponent")).to_be_visible()
         b.get_by_label("Room code").fill(a.locator("#room-code").inner_text())
         b.get_by_role("button", name="Join room").click()
-        wait_text(a, "#your-stack", "195 chips")
-        wait_text(b, "#your-stack", "190 chips")
+        wait_text(a, "#your-stack", "495 chips")
+        wait_text(b, "#your-stack", "490 chips")
         a.get_by_role("button", name="Fold", exact=True).press("Enter")
         wait_text(b, "#result-title", "Player B wins by fold")
-        wait_text(a, "#your-stack", "195 chips")
-        wait_text(b, "#your-stack", "205 chips")
+        wait_text(a, "#your-stack", "495 chips")
+        wait_text(b, "#your-stack", "505 chips")
         for page in (a, b):
             page.get_by_role("button", name="Ready", exact=True).click()
             expect(page.locator("#opponent-cards .face")).to_have_count(0)
         wait_text(a, "#game-title", "Hand 2 · Preflop")
-        wait_text(b, "#your-stack", "200 chips")
-        wait_text(a, "#your-stack", "185 chips")
+        wait_text(b, "#your-stack", "500 chips")
+        wait_text(a, "#your-stack", "485 chips")
         wait_text(b, "#pot", "15 chips")
         print(
-            "installed app: 7 assets, health, independent admission and sockets, fold 195/205, Ready → 185/200 + pot 15",
+            "installed app: 7 assets, health, independent admission and sockets, fold 495/505, Ready → 485/500 + pot 15",
             flush=True,
         )
 
