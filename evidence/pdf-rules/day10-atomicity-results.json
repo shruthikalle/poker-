@@ -1,0 +1,13 @@
+{
+  "scenario": "fourth preflop raise by B after three accepted raises",
+  "expected": "reject and preserve every state field",
+  "production": {
+    "accepted": false,
+    "state_unchanged": true
+  },
+  "controlled_incremental_alternative": {
+    "accepted": false,
+    "state_unchanged": false,
+    "uncommitted_stack_delta": -20
+  }
+}

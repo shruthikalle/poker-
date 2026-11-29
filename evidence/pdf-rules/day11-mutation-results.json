@@ -1,0 +1,31 @@
+{
+  "ruleset": "pdf",
+  "mutations_caught": 5,
+  "results": [
+    {
+      "mutation": "reverse_winner_comparison",
+      "production_oracle": "pass",
+      "mutant_oracle": "fail"
+    },
+    {
+      "mutation": "remove_wrong_turn_guard",
+      "production_oracle": "pass",
+      "mutant_oracle": "fail"
+    },
+    {
+      "mutation": "omit_pot_credit",
+      "production_oracle": "pass",
+      "mutant_oracle": "fail"
+    },
+    {
+      "mutation": "skip_board_burn",
+      "production_oracle": "pass",
+      "mutant_oracle": "fail"
+    },
+    {
+      "mutation": "use_ten_on_turn",
+      "production_oracle": "pass",
+      "mutant_oracle": "fail"
+    }
+  ]
+}
