@@ -1,6 +1,8 @@
 """Exercise generation-bound admission through FastAPI and real socket handlers."""
 
 import unittest
+from gc import collect
+from tracemalloc import get_traced_memory, start, stop
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from secrets import token_hex
@@ -108,7 +110,7 @@ class GenerationAdmissionTests(unittest.TestCase):
                 socket.receive_json()
             self.assertEqual(failure.exception.code, 4001)
 
-    def reach_terminal(self, stack, host, guest):
+    def reach_terminal(self, stack, host, guest, *, play_first=False):
         a = stack.enter_context(self.client.websocket_connect("/ws"))
         authorize(a, host)
         with self.client.websocket_connect("/ws") as b:
@@ -139,13 +141,55 @@ class GenerationAdmissionTests(unittest.TestCase):
             )
             self.assertEqual(active["disconnect_grace"], {"A": None, "B": None})
             self.assertEqual(active["turn_clock"]["remaining_ms"], 30_000)
+            if play_first:
+                a.send_json(
+                    {
+                        "type": "action",
+                        "hand_id": 1,
+                        "expected_revision": 1,
+                        "action_id": "fold",
+                        "action": "fold",
+                    }
+                )
+                settled = receive(
+                    b, lambda frame: frame.get("lifecycle") == "between_hands"
+                )
+                self.assertEqual(settled["match_statistics"]["completed"], 1)
+                a.send_json(
+                    {
+                        "type": "ready",
+                        "hand_id": 1,
+                        "expected_revision": 2,
+                        "action_id": "ready-a",
+                    }
+                )
+                receive(b, lambda frame: frame.get("revision") == 3)
+                b.send_json(
+                    {
+                        "type": "ready",
+                        "hand_id": 1,
+                        "expected_revision": 3,
+                        "action_id": "ready-b",
+                    }
+                )
+                active = receive(b, lambda frame: frame.get("hand_id") == 2)
+                self.assertEqual(active["button"], "B")
+                with self.client.websocket_connect("/ws") as replacement:
+                    authorize(replacement, guest)
+                    restored = receive(
+                        replacement, lambda frame: frame.get("hand_id") == 2
+                    )
+                    self.assertEqual(
+                        restored["completed_hands"], settled["completed_hands"]
+                    )
+                    self.closed(b, 4000)
         receive(a, lambda frame: frame.get("lifecycle") == "paused")
         self.client.portal.call(
             self.clock.advance_to, self.clock.now_ns() + 20 * SECOND
         )
         terminal = receive(a, lambda frame: frame.get("lifecycle") == "complete")
         self.assertEqual(terminal["match_result"], {"reason": "forfeit", "winner": "A"})
-        self.assertEqual(terminal["completed_hands"], [])
+        self.assertEqual(terminal["completed_hands"], active["completed_hands"])
         self.assertEqual(terminal["match_statistics"], active["match_statistics"])
         self.assertEqual(terminal["action_history"][:-1], active["action_history"])
         self.assertEqual(terminal["action_history"][-1]["kind"], "match_ended")
@@ -159,9 +203,20 @@ class GenerationAdmissionTests(unittest.TestCase):
         return a, b
 
     def test_25_rollovers_prune_successes_without_reaccepting_first_keys(self):
+        self.audit_rollovers(25)
+
+    def test_100_room_generations_with_paid_hand_and_replacement(self):
+        start()
+        try:
+            self.audit_rollovers(100, play_first=True)
+        finally:
+            stop()
+
+    def audit_rollovers(self, generations, *, play_first=False):
         first = None
         codes, tokens = set(), set()
-        for generation in range(25):
+        memory_samples = []
+        for generation in range(generations):
             with self.subTest(generation=generation), ExitStack() as stack:
                 context = self.context()
                 create_key, join_key = keyed(context), keyed(context)
@@ -195,7 +250,7 @@ class GenerationAdmissionTests(unittest.TestCase):
                 else:
                     self.assertEqual(self.create(first[0]).json(), EXPIRED)
                     self.assertEqual(self.join(first[2], first[1]).json(), EXPIRED)
-                a, b = self.reach_terminal(stack, host, guest)
+                a, b = self.reach_terminal(stack, host, guest, play_first=play_first)
                 # A status-only socket is separately fenced without replacing gameplay A.
                 status = stack.enter_context(self.client.websocket_connect("/ws"))
                 status.send_json(
@@ -216,16 +271,24 @@ class GenerationAdmissionTests(unittest.TestCase):
                 self.assertEqual(self.join(host["room_code"], join_key).json(), EXPIRED)
                 self.retired_or_unauthorized(host)
                 self.retired_or_unauthorized(guest)
-        self.assertEqual((len(codes), len(tokens)), (25, 50))
+            if play_first and (generation + 1) % 25 == 0:
+                collect()
+                memory_samples.append(get_traced_memory()[0])
+        self.assertEqual((len(codes), len(tokens)), (generations, 2 * generations))
         self.assertEqual(self.scheduler_starts, 1)
         self.assertLessEqual(self.peak_attach_queue, QUEUE_CAPACITY)
         print(
-            f"Rollover audit: 25 rooms; 50 distinct tokens; {self.scheduler_starts} scheduler start; "
+            f"Rollover audit: {generations} rooms; {2 * generations} distinct tokens; {self.scheduler_starts} scheduler start; "
             f"peak active gameplay/lobby writers {self.peak_writers}; "
             f"sampled initial queue peak {self.peak_attach_queue}/{QUEUE_CAPACITY}; "
             "0 writers, replay entries, admission records or deadlines after each release",
             flush=True,
         )
+        if play_first:
+            print(
+                f"Python tracked allocation after each 25 releases: {memory_samples}; peak {get_traced_memory()[1]} bytes",
+                flush=True,
+            )
 
     def test_release_racing_with_admission_preserves_all_four_contracts(self):
         old_context = self.context()
