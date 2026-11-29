@@ -24,6 +24,7 @@ DROP_CLOSE = """() => {
         if (event.code === 4001 && evidence.dropNext) {
           evidence.dropNext = false;
           evidence.dropped++;
+          document.documentElement.dataset.fixtureDroppedClose = String(evidence.dropped);
         } else listener(event);
       }, options);
     }
@@ -55,8 +56,17 @@ def open_match(a, b):
     return code, secrets
 
 
-def forfeit(a, b):
+def advance_server(page, base, seconds):
+    response = page.request.post(f"{base}/_fixture/advance-clock/{seconds}")
+    assert response.status == 204
+
+
+def forfeit(a, b, base, controlled):
     b.goto("about:blank")
+    a.bring_to_front()
+    if controlled:
+        wait_text(a, "#lifecycle", "Hand paused")
+        advance_server(a, base, 3)
     wait_text(a, "#result-title", "Player A wins the match by forfeit")
     expect(a.locator("#result-detail")).to_contain_text("pot remains unawarded")
     wait_text(a, "#your-stack", "495 chips")
@@ -75,6 +85,7 @@ def release(page):
 
 
 def assert_lobby(page):
+    page.bring_to_front()
     page.get_by_role("button", name="Create room", exact=True).wait_for(timeout=12_000)
     expect(page.locator("#title")).to_be_focused()
     expect(page.locator("#notice")).to_contain_text("room was released")
@@ -86,9 +97,11 @@ def assert_lobby(page):
     assert page.evaluate("key => sessionStorage.getItem(key) === null", STORAGE)
 
 
-def replace_tab(page, base):
+def replace_tab(page, base, controlled):
     saved = page.evaluate("key => sessionStorage.getItem(key)", STORAGE)
     replacement = page.context.new_page()
+    if controlled:
+        replacement.clock.install()
     replacement.goto(base)
     replacement.evaluate(
         "([key, saved]) => sessionStorage.setItem(key, saved)", [STORAGE, saved]
@@ -100,9 +113,9 @@ def replace_tab(page, base):
     return replacement
 
 
-def run(first, second, *, retention):
+def run(first, second, *, retention, controlled):
     with (
-        server("room_lifecycle") as base,
+        server("public_history" if controlled else "room_lifecycle") as base,
         first.new_context(viewport={"width": 390, "height": 844}) as ac,
         second.new_context() as bc,
     ):
@@ -129,7 +142,7 @@ def run(first, second, *, retention):
                 assert_lobby(old_page)
                 old_page.close()
                 old_page = None
-            forfeit(a, b)
+            forfeit(a, b, base, controlled)
             expect(a.locator("#release-countdown")).to_contain_text("retention")
             assert a.evaluate("document.documentElement.scrollWidth <= innerWidth")
             b.goto(base)
@@ -141,7 +154,7 @@ def run(first, second, *, retention):
                     "Opponent acknowledged"
                 )
                 expect(release(a)).to_be_disabled()
-                replacement = replace_tab(a, base)
+                replacement = replace_tab(a, base, controlled)
                 expect(acknowledge(a)).to_be_disabled()
                 acknowledge(replacement).press("Enter")
                 expect(release(replacement)).to_be_enabled()
@@ -158,15 +171,28 @@ def run(first, second, *, retention):
                 )
                 b.evaluate("() => { releaseProbe.dropNext = true; }")
                 release(a).click()
-                b.wait_for_function("releaseProbe.dropped === 1")
+                expect(b.locator("html")).to_have_attribute(
+                    "data-fixture-dropped-close", "1"
+                )
                 b.reload()
+                if controlled:
+                    expect(a.locator("html")).to_have_attribute(
+                        "data-fixture-dropped-close", "1"
+                    )
+                    a.clock.fast_forward(4600)
             else:
                 acknowledge(a).click()
                 expect(a.locator("#release-status")).to_contain_text("You acknowledged")
                 expect(release(b)).to_be_disabled()
                 if not retention:
                     acknowledge(b).click()
-                expect(release(b)).to_be_enabled(timeout=65_000 if retention else 4000)
+                b.bring_to_front()
+                if retention and controlled:
+                    advance_server(a, base, 60)
+                    b.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+                expect(release(b)).to_be_enabled(
+                    timeout=65_000 if retention and not controlled else 4000
+                )
                 release(b).press("Enter")
             assert_lobby(a)
             assert_lobby(b)
@@ -185,7 +211,7 @@ def run(first, second, *, retention):
         )
         if retention:
             print(
-                "PASS one-seat acknowledgment at the real 60-second boundary; the other seat released"
+                f"PASS one-seat acknowledgment at the {'controlled' if controlled else 'real'} 60-second boundary; the other seat released"
             )
 
 
@@ -195,6 +221,7 @@ if __name__ == "__main__":
     parser.add_argument("--browser", choices=engines, default="chromium")
     parser.add_argument("--peer", choices=engines)
     parser.add_argument("--retention", action="store_true")
+    parser.add_argument("--controlled-clock", action="store_true")
     args = parser.parse_args()
     with sync_playwright() as playwright, ExitStack() as stack:
         first = stack.enter_context(getattr(playwright, args.browser).launch())
@@ -207,4 +234,4 @@ if __name__ == "__main__":
             f"{args.browser} {first.version}; {args.peer or args.browser} {second.version}",
             flush=True,
         )
-        run(first, second, retention=args.retention)
+        run(first, second, retention=args.retention, controlled=args.controlled_clock)

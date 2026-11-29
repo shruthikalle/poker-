@@ -259,6 +259,53 @@ transaction the coordinator enqueues the caller's acknowledgment, then
 both views built from the same committed room. A changed engine state
 increments revision once. Revisions do not reset between hands.
 
+### Public action history
+
+Each dealt `gameplay.v1` snapshot includes `action_history`, an ordered
+array identical for both seats at the same state. The surrounding `hand_id`
+identifies the hand. Each entry has `seq` (one-based within that hand),
+`revision` (the engine revision that was committed or observed), `street`
+(`preflop`, `flop`, `turn`, or `river`), and `kind`.
+
+| Kind | Additional fields |
+| --- | --- |
+| `hand_started` | `dealer` |
+| `blind_posted` | `seat`, `blind` (`small` or `big`), `amount`, `pot` after posting |
+| `action` | `seat`, `action` (`check`, `call`, `bet`, `raise`, or `fold`), `amount`, `pot`, `automatic` |
+| `board_revealed` | `cards`, containing only the newly revealed community cards |
+| `hand_settled` | `outcome` (`fold` or `showdown`), `winner` (null for a showdown tie), `pot`, `payout_a`, `payout_b` |
+| `match_ended` | `reason` (`engine`, `forfeit`, `both_absent`, or `closed`), `winner` (nullable), `pot` remaining unawarded |
+
+`amount` is the chips newly paid by that seat, including the call portion
+of a raise when applicable. The action's `pot` is the balance after the
+payment and before any payout. Settlement reports the awarded pot and
+actual per-seat payouts. Checks and folds pay zero. An automatic check or
+fold uses the same action entry with `automatic: true`.
+
+A deal orders hand start, small blind, and big blind at the same
+revision. A betting transition records the action before any street
+reveal or settlement. A match result follows the hand settlement when
+both are part of the same transition. A disconnect terminal result can
+share the last engine revision while adding a new event sequence number.
+History groups a fold with the street on which it occurred. Absent-player
+termination can leave a pot unawarded without adding a hand settlement.
+
+The history excludes all hole cards, including those shown to both seats
+in the existing authorized showdown view. It also excludes burn cards,
+unseen cards, credentials, command IDs, and internal diagnostics. Ready,
+presence changes, acknowledgments, and room-release activity add no
+history rows. Replay and snapshot requests recover existing history.
+
+The current hand remains recoverable through settlement, reconnect,
+socket replacement, and terminal match state. The next deal starts at
+event 1 and discards the old array. Room retirement drops the room and
+its history. Every snapshot carries the complete current-hand history.
+Under the existing rules, a PDF hand can produce at most 31 entries and
+a legacy hand at most 27. Waiting, HTTP admission, and lobby frames keep
+their existing shapes. See the [bound and accounting proof](../evidence/public-action-history/design.md).
+
+### Command replay
+
 The replay key is `(seat, hand_id, action_id)`. Compare the full validated
 command, including its type, action and expected revision. An identical
 retry returns the exact stored acknowledgment after deadline reconciliation
@@ -387,6 +434,13 @@ It discards a snapshot if either engine `revision` or
 the room. If both stay equal the arrival can refresh the clock sample.
 The current WebSocket generation alone may publish state. A terminal
 snapshot remains terminal for that browser session.
+
+The history panel accepts the same authoritative snapshots as the table
+and holds no separate log or persisted history. Equal snapshots retain
+the same entries and scroll position. A stale snapshot cannot roll back
+the displayed history, and retirement clears the panel before lobby
+admission. The panel is keyboard-scrollable and timer ticks do not
+announce or rerender its entries.
 
 Before admission, the browser fetches the current context and saves the
 pending operation, input, and scoped recovery key in per-tab

@@ -421,6 +421,12 @@ def run_scenario(browser, name, screenshots):
                     f"expected two exact sends, saw {len(trace)}, equal={len(trace) >= 2 and trace[0] == trace[1]}"
                 )
                 wait_text(a, "#your-stack", "190 chips")
+                for page in (a, b):
+                    history = page.locator("#history-scroll li")
+                    expect(history).to_have_count(4)
+                    expect(history.last).to_have_text(
+                        "Player A called · 5 chips paid · Pot 20"
+                    )
             elif name == "stale":
                 for message in (
                     "The table changed.",

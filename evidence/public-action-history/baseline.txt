@@ -4,6 +4,10 @@ Starting tree: 66ce528dbfe349c6ce805e620a5ecb4b9fb89dad
 Reachable commits: 58
 No newer commits on fetched remote branches. Starting tree clean.
 
+Baseline checks: 146 Python tests passed normally and with warnings as
+errors. All 16 JavaScript tests passed. Lock, installed dependencies,
+Ruff lint, format, and whitespace checks passed.
+
 Start the original checkout with its deterministic PDF fixture:
   uv run --locked uvicorn launch:pdf --factory --app-dir evidence/browser-interface --host 127.0.0.1 --port 8044 --ws websockets-sansio --ws-max-size 4096 --no-access-log
 

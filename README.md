@@ -21,6 +21,8 @@ Open http://127.0.0.1:8000/ in two independent browser contexts. The table setti
 
 After a match ends, use **Acknowledge result**. With both seats acknowledged, either can select **Release completed room** immediately. With one acknowledgment, either seat can release 60 seconds after the match ended. A completed room stays reserved until a player explicitly releases it. After release, the browsers return to the lobby, where players can explicitly create or join a fresh room.
 
+The **Action history** panel shows the current hand's blinds, betting actions, public cards, and results in order. It shows the chips paid by each action and labels server timeouts. Both seats recover the same history on refresh or reconnect. The next deal starts a fresh history.
+
 ## Architecture
 
 - [Engine](poker/engine.py): immutable state, legal actions, betting, burns, showdown, and payout. `ruleset="pdf"` selects the project rules; `ruleset="legacy"` retains older fixtures.
@@ -51,6 +53,8 @@ uv run --locked --group browser python evidence/pdf-rules/browser_smoke.py
 That fixture independently checks two browser seats, private cards, board progression, 1,000-chip conservation, a 540/460 paid showdown, and the rotated next hand. [PDF-rule tests](tests/test_pdf_rules.py) also check fixed stacks, three raises, 10/20 increments, burn cards, opponent coverage, and the next-blind boundary. Earlier [known-answer cases](docs/verification.md) and [evidence](evidence/submission-readiness/evidence-manifest.md) are retained as historical checks for the legacy variant.
 
 The [room lifecycle checks](evidence/room-lifecycle/verification.md) reproduce terminal retention, three consecutive browser matches in one process, and generation-scoped admission recovery across 25 rollovers.
+
+The [public action history verification](evidence/public-action-history/verification.md) includes the live reconnect comparison, independently calculated payment and settlement checks, and browser verification.
 
 ## Limits
 
