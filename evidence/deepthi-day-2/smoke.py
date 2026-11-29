@@ -99,7 +99,17 @@ def ack(socket, request, revision, error=None):
     return received
 
 
-def views(sockets, deck, revision, phase, stacks, pot, *, with_action_history):
+def views(
+    sockets,
+    deck,
+    revision,
+    phase,
+    stacks,
+    pot,
+    *,
+    with_action_history,
+    with_match_history,
+):
     messages = {seat: receive(socket) for seat, socket in sockets.items()}
     count = {
         "preflop": 0,
@@ -115,6 +125,18 @@ def views(sockets, deck, revision, phase, stacks, pot, *, with_action_history):
         expected_fields = HAND_FIELDS | (
             {"action_history"} if with_action_history else set()
         )
+        if with_match_history:
+            expected_fields |= {"completed_hands", "match_statistics"}
+            expected_count = int(phase in ("showdown", "finished"))
+            assert (
+                len(message["completed_hands"])
+                == message["match_statistics"]["completed"]
+                == expected_count
+            )
+            assert all(
+                json.dumps(card) not in json.dumps(message["completed_hands"])
+                for card in own["A"] + own["B"]
+            )
         assert set(message) == expected_fields, "snapshot contains unexpected fields"
         if with_action_history:
             history = message["action_history"]
@@ -156,8 +178,14 @@ def views(sockets, deck, revision, phase, stacks, pot, *, with_action_history):
     return public[0]
 
 
-def run_hand(sockets, deck, scenario, *, with_action_history):
-    hand_views = partial(views, sockets, deck, with_action_history=with_action_history)
+def run_hand(sockets, deck, scenario, *, with_action_history, with_match_history):
+    hand_views = partial(
+        views,
+        sockets,
+        deck,
+        with_action_history=with_action_history,
+        with_match_history=with_match_history,
+    )
     initial = hand_views(1, "preflop", (195, 190), 15)
     assert initial["contributions"] == {"A": 5, "B": 10}
     a, b = sockets["A"], sockets["B"]
@@ -207,6 +235,7 @@ def main():
         "--scenario", choices=("showdown", "fold", "tie"), default="showdown"
     )
     parser.add_argument("--with-action-history", action="store_true")
+    parser.add_argument("--with-match-history", action="store_true")
     args = parser.parse_args()
     scenario = args.scenario
     deck = fixed_deck(scenario)
@@ -255,7 +284,9 @@ def main():
                     {"A": a, "B": b},
                     deck,
                     scenario,
-                    with_action_history=args.with_action_history,
+                    with_action_history=args.with_action_history
+                    or args.with_match_history,
+                    with_match_history=args.with_match_history,
                 )
     print(f"{scenario} gameplay smoke passed")
 

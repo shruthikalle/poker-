@@ -146,6 +146,7 @@ def full(browser):
         browser.new_context(base_url=base) as bc,
     ):
         a, b = ac.new_page(), bc.new_page()
+        incoming, _, _, _ = observe_wire(a)
         for page in (a, b):
             page.goto(base)
         seat_players(a, b)
@@ -163,6 +164,13 @@ def full(browser):
         a.reload()
         completed(a, 52)
         expect(archive(a)).to_have_count(50)
+        recovered = next(
+            frame
+            for frame in reversed(incoming)
+            if frame.get("match_statistics", {}).get("completed") == 52
+        )
+        packed_bytes = len(json.dumps(recovered, separators=(",", ":")))
+        assert packed_bytes > 4096
         for width in (320, 360, 390, 768, 1024, 1440):
             a.set_viewport_size({"width": width, "height": 900})
             assert a.evaluate("document.documentElement.scrollWidth <= innerWidth"), (
@@ -187,6 +195,9 @@ def full(browser):
         expect(scroll).to_have_attribute("data-keyboard-scroll", "yes")
         print(
             "PASS 52 legal settlements, 50 retained after refresh, six viewport widths, 200% text, keyboard archive scrolling"
+        )
+        print(
+            f"Recovered browser WebSocket snapshot: {packed_bytes} compact serialized bytes"
         )
 
 

@@ -342,14 +342,23 @@ def installed_app(browser, url):
         wait_text(a, "#your-stack", "495 chips")
         wait_text(b, "#your-stack", "505 chips")
         for page in (a, b):
+            wait_text(page, "#match-completed", "1")
+            expect(page.locator("#match-hands li")).to_contain_text("15 chips awarded")
+        for page in (a, b):
             page.get_by_role("button", name="Ready", exact=True).click()
             expect(page.locator("#opponent-cards .face")).to_have_count(0)
         wait_text(a, "#game-title", "Hand 2 · Preflop")
         wait_text(b, "#your-stack", "500 chips")
         wait_text(a, "#your-stack", "485 chips")
         wait_text(b, "#pot", "15 chips")
+        a.reload()
+        wait_text(a, "#game-title", "Hand 2 · Preflop")
+        wait_text(a, "#match-completed", "1")
+        expect(a.locator("#match-hands li")).to_contain_text(
+            "Hand 1 · Opponent won by fold"
+        )
         print(
-            "installed app: 7 assets, health, independent admission and sockets, fold 495/505, Ready → 485/500 + pot 15",
+            "installed app: 7 assets, health, independent admission and sockets, fold 495/505, Ready → 485/500 + pot 15, archive retained after refresh",
             flush=True,
         )
 

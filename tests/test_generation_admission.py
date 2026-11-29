@@ -131,6 +131,8 @@ class GenerationAdmissionTests(unittest.TestCase):
             self.assertIsNone(active["match_result"])
             self.assertNotIn("room_release", active)
             self.assertIsNone(active["last_automatic_action"])
+            self.assertEqual(active["completed_hands"], [])
+            self.assertEqual(active["match_statistics"]["completed"], 0)
             self.assertEqual(
                 [event["kind"] for event in active["action_history"]],
                 ["hand_started", "blind_posted", "blind_posted"],
@@ -143,6 +145,8 @@ class GenerationAdmissionTests(unittest.TestCase):
         )
         terminal = receive(a, lambda frame: frame.get("lifecycle") == "complete")
         self.assertEqual(terminal["match_result"], {"reason": "forfeit", "winner": "A"})
+        self.assertEqual(terminal["completed_hands"], [])
+        self.assertEqual(terminal["match_statistics"], active["match_statistics"])
         self.assertEqual(terminal["action_history"][:-1], active["action_history"])
         self.assertEqual(terminal["action_history"][-1]["kind"], "match_ended")
         self.assertEqual(terminal["pot"], 15)

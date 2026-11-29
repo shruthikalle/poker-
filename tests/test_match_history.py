@@ -205,8 +205,10 @@ class MatchHistoryTests(unittest.TestCase):
 
     def test_naturally_played_eviction_reconnect_and_maximum_snapshot(self):
         hand = Hand()
+        all_summaries = []
         for number in range(1, 56):
             settled = finish_and_deal(hand)
+            all_summaries.append(settled["completed_hands"][-1])
             stats = settled["match_statistics"]
             self.assertEqual(
                 (stats["completed"], stats["retained"], stats["evicted"]),
@@ -249,7 +251,13 @@ class MatchHistoryTests(unittest.TestCase):
         archive_size = len(
             json.dumps(recovered["completed_hands"], separators=(",", ":"))
         )
+        all_summaries.append(recovered["completed_hands"][-1])
+        unbounded_size = len(json.dumps(all_summaries, separators=(",", ":")))
         print(
             f"Match archive audit: 56 legal settlements; 50 retained, 6 evicted; 31 current events; snapshot {size} bytes, archive {archive_size} bytes, reconnect queue {occupancy}/32",
+            flush=True,
+        )
+        print(
+            f"Retention comparison: same 56 summaries, unbounded serialization {unbounded_size} bytes versus bounded archive {archive_size} bytes",
             flush=True,
         )
