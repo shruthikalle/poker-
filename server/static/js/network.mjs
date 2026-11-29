@@ -236,6 +236,8 @@ export class GameplayConnection {
     if (this.suspensions.size) return;
     this.halt();
     this.attempt = 0;
+    // The old terminal snapshot cannot classify a new authentication attempt.
+    this.terminal = false;
     this.connect();
   }
 

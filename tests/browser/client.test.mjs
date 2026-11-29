@@ -281,6 +281,32 @@ test("a retired connection cannot revive its own socket or deliver late snapshot
   assert.deepEqual(frames, []);
 });
 
+test("explicit terminal recovery retries a transient failure and stops on retirement", () => {
+  const timers = new Map();
+  const connection = new GameplayConnection({pageURL: "http://localhost/", token: "fixture-token",
+    Socket: FakeSocket, onStatus() {}, onFrame() {},
+    schedule(fn, delay) { const key = Symbol(); timers.set(key, {fn, delay}); return key; },
+    cancel(key) { timers.delete(key); }});
+  connection.connect();
+  connection.socket.open();
+  connection.synchronized(true);
+  connection.socket.close();
+  assert.equal(connection.state, "offline");
+  assert.equal(timers.size, 0);
+
+  connection.retryManually();
+  connection.socket.close();
+  assert.equal(connection.state, "reconnecting");
+  const [[key, retry]] = timers;
+  assert.equal(retry.delay, 250);
+  timers.delete(key);
+  retry.fn();
+  connection.socket.open();
+  connection.socket.emit("close", {code: 4001});
+  assert.equal(connection.state, "retired");
+  assert.equal(timers.size, 0);
+});
+
 test("command recovery has one fixed monotonic deadline per transmission", () => {
   let now = 0, timer, triggered = 0;
   const watchdog = commandWatchdog(() => triggered++, {
