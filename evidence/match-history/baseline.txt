@@ -1,0 +1,18 @@
+Default branch: main
+Commit: ca07841f8c3015efa11a93dff6e0e888aa358533
+Tree: 231e9b06b62ad09c9ff17b7a35de972248681218
+Reachable commits: 68. Worktree clean. No newer upstream commits at start.
+
+Start the PDF fixture:
+  uv run --locked uvicorn launch:pdf --factory --app-dir evidence/browser-interface --host 127.0.0.1 --port 8044 --ws websockets-sansio --ws-max-size 4096 --no-access-log
+
+Run the probe with locked dev dependencies:
+  uv run --locked python evidence/match-history/match_probe.py --expect absent
+
+Hand 1: A folded; pot awarded 15, payouts A/B 0/15, ending stacks 495/505
+Reconnected at hand 2, revision 4; stacks 485/500, pot 15, current history has 3 deal events
+Previous summary and cumulative statistics: absent
+
+Seat B sent Ready without reading the settlement, then reconnected.
+The baseline exposes hand 1's settlement while hand 1 is current. The
+recovered hand 2 snapshot contains no settled-hand archive.
