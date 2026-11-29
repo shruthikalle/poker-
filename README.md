@@ -30,6 +30,8 @@ After a match ends, use **Acknowledge result**. With both seats acknowledged, ei
 
 The first repository commit is `c29badee2f21e6542c67a176304460b14cea13b6`; the first engine commit is `34aa241`. Srishruthik originally directed the engine and initial lobby work. Deepthi implemented the gameplay coordinator, transport, timing, browser, and extensive verification. The repository history records actual contributions; the PDF's proposed ownership split does not retroactively reassign completed code. Both partners own final integration and explanation.
 
+The [locked package metadata](pyproject.toml) pins Treys 0.1.8 for hand evaluation and Playwright 1.55.0 for optional browser checks. The application uses FastAPI, Uvicorn, and native JavaScript modules; the PDF describes the target rules and schedule, while the repository history records the actual implementation.
+
 ## Verify
 
 ```sh
@@ -51,6 +53,8 @@ uv run --locked --group browser python evidence/pdf-rules/browser_smoke.py
 That fixture independently checks two browser seats, private cards, board progression, 1,000-chip conservation, a 540/460 paid showdown, and the rotated next hand. [PDF-rule tests](tests/test_pdf_rules.py) also check fixed stacks, three raises, 10/20 increments, burn cards, opponent coverage, and the next-blind boundary. Earlier [known-answer cases](docs/verification.md) and [evidence](evidence/submission-readiness/evidence-manifest.md) are retained as historical checks for the legacy variant.
 
 The [room lifecycle checks](evidence/room-lifecycle/verification.md) reproduce terminal retention, three consecutive browser matches in one process, and generation-scoped admission recovery across 25 rollovers.
+
+The [PDF Day 9 simulation](evidence/pdf-rules/day9-notes.md) records 1,000 seeded hands. [Day 10 evidence](evidence/pdf-rules/day10-notes.md) covers the true baseline, rejected-action transition decision, and session recovery. [Day 11 evidence](evidence/pdf-rules/day11-notes.md) covers mutation checks and live private snapshots. [Day 12 verification](evidence/pdf-rules/day12-verification.md) records the final regression, browser run, and clean-checkout package audit.
 
 ## Limits
 
