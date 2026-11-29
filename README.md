@@ -62,6 +62,8 @@ The [public action history verification](evidence/public-action-history/verifica
 
 The [match history verification](evidence/match-history/verification.md) covers exact payouts, retention beyond 50 hands, cross-browser recovery, and the installed wheel.
 
+The [combined integration audit](evidence/integration-hardening/verification.md) records the 100-room stress test, cross-browser fault checks, and the remaining wall-clock rollover issue.
+
 The [PDF Day 9 simulation](evidence/pdf-rules/day9-notes.md) records 1,000 seeded hands. [Day 10 evidence](evidence/pdf-rules/day10-notes.md) covers the true baseline, rejected-action transition decision, and session recovery. [Day 11 evidence](evidence/pdf-rules/day11-notes.md) covers mutation checks and live private snapshots. [Day 12 verification](evidence/pdf-rules/day12-verification.md) records the final regression, browser run, and clean-checkout package audit.
 
 ## Limits

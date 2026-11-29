@@ -1,0 +1,48 @@
+Real-time Chromium 140.0.7339.16, independent browser contexts
+Release gate used the production 60 seconds. The fixture only shortens disconnect grace.
+
+Uninstrumented starting revision (4d92cfe): 2 passes, 0 timeouts
+Instrumented starting application:           4 passes, 0 timeouts
+Instrumented candidate, initial trace:      5 passes, 3 timeouts (attempts 1, 2, 5)
+Instrumented candidate, transport tracing:  1 pass,   0 timeouts
+Total: 15 full-scenario starts, 12 passes and 3 timeouts. Each timeout completed
+its first two room releases, then timed out waiting for release eligibility
+on room alias 2 (third room). No release request for that room was sent.
+
+Seconds relative to the server's room-2 terminal transition, where
+1006 means the browser did not receive a WebSocket close frame:
+
+Attempt        A acknowledged     B close 1006     A close 1006
+candidate-1        0.898531         45.071228        45.071740
+candidate-2        0.879337         43.404229        43.404783
+candidate-5        0.896480         54.379836        54.381008
+
+The first two attempts also recorded all four callbacks within 0.7 ms
+of one another on the same host. Attempt 5 also reproduced during the
+next serial candidate batch. rollover-timeout.jsonl is the unchanged
+metadata-only trace from attempt 5. Playwright reported "Actual value:
+disabled" after waiting 65,000 ms for "Release completed room".
+
+Passing trace with extra transport diagnostics:
+ +0.881469 s  A acknowledged
++60.076597 s  B requested authoritative snapshot
++60.105124 s  A requested authoritative snapshot
++60.948618 s  Server retired the room on B's explicit release
++60.952619 s  A received close 4001
++60.962743 s  B received close 4001
+
+Earlier failures place the first observed divergence at transport loss,
+before eligibility, release or its notification. The cause of the transport
+loss remains unknown. The later transport trace included ASGI disconnect and
+Uvicorn keepalive timeout hooks, and did not reproduce the failure. The trace
+timestamps for browser events record receipt by the Playwright harness. Trace
+I/O and observers can change scheduling. The historic lost-close lobby timeout
+has a different observed symptom; a shared cause has not been established.
+
+Separately, controlled loss of the release close plus interruption of the
+first explicit recovery authentication reproduced a lobby timeout before
+the browser patch. Match 1 retired and the "Create room" locator timed out
+at 12,000 ms; the Node test observed "offline" instead of "reconnecting".
+After resetting the old socket's terminal classification, the same fixture
+completed all three rooms on Chromium, Firefox, WebKit, Chromium/Firefox and
+Chromium/WebKit. These five runs used controlled time.

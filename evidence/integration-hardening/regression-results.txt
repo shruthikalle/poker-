@@ -1,0 +1,47 @@
+Application and tooling
+  Starting 4d92cfe                   164 Python (normal), 164 (-W error), 18 JS
+  Candidate 47b8ca3                  173 Python (normal), 173 (-W error), 19 JS
+  Python test run time               6.373 s normal, 5.871 s warnings as errors
+  Ruff 0.15.20                       lint passed, 71 files already formatted
+  uv lock --check --offline          24 resolved packages
+  uv pip check                       20 installed packages checked, compatible
+  git diff --check                   passed
+  Controlled accounting mutation     detected in PDF and legacy; baseline/restored both passed
+  Regenerated partner outputs        day9_simulation, day10_baseline, day10_atomicity,
+                                     day11_mutations, day11_privacy matched byte-for-byte
+
+Live sockets and HTTP
+  Ten existing smokes                admission, lobby, showdown, fold, tie,
+                                     timeout-fold, timeout-check, reconnect,
+                                     forfeit, both absent all passed
+  History probe                      revision 6, pot 60, 10 identical public events
+  Completed-hand probe               hand 2, revision 4, prior pot 15, stacks
+                                     485/500 and one recovered summary on each seat
+
+Browsers
+  Default gameplay suites            12 each in Chromium, Firefox and WebKit
+  History and adversarial play       passed across all five pairs
+  Interrupted release recovery       passed across all five pairs, controlled time
+  Separate archive checks            dropped settlement acknowledgment, known tie,
+                                     53-hand run and responsive keyboard scrolling
+  Browser accessibility checks       native Chromium zoom to 200%, keyboard,
+                                     touch emulation and terminal/reconnect focus
+
+Sampled resource output, normal Python run
+  Rollover audit: 100 rooms; 200 distinct tokens; 1 scheduler start; peak active gameplay/lobby writers 3; sampled initial queue peak 1/32; 0 writers, replay entries, admission records or deadlines after each release
+  Python tracked allocation after each 25 releases: [111809, 129006, 136473, 153409]; peak 740151 bytes
+  Concurrent Ready: B won revision 2; one next hand
+  Concurrent fold/snapshots: observed revisions [1, 1, 1, 1, 1, 1, 1, 1, 2]
+  Concurrent fold/disconnect: accepted=False
+
+Clean-checkout and wheel audit at 47b8ca3
+  Runtime only, Python 3.13.9
+  Wheel manifest: 7 frontend assets, no evidence, tests, environment or repository metadata
+  Installed package imported from site-packages outside the checkout
+  installed app: 7 assets, health, independent admission and sockets, fold 495/505, Ready → 485/500 + pot 15, archive retained after refresh
+  Installed wire: wrong turn unchanged; flush wins 20; stacks 510/490; hand 2 archive recovered; release, retired context rejection, fresh admission
+  Installed wire size boundary: 4096-byte ping accepted, 4097 bytes closed with 1009
+  Clean checkout remained clean after verification.
+
+Wall-clock observations and the separate controlled failure are in
+rollover-results.txt. See verification.md for reproduction commands.
