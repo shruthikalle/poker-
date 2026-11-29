@@ -18,6 +18,8 @@ const count = value => Number.isSafeInteger(value) && value >= 0;
 const positive = value => count(value) && value > 0;
 const seatOrNull = value => value === null || seats.includes(value);
 const pair = (value, check) => record(value) && seats.every(seat => check(value[seat]));
+const signed = Number.isSafeInteger;
+const seatValues = (value, check) => pair(value, check) && Object.keys(value).length === 2;
 const cards = (value, min, max = min) =>
   Array.isArray(value) && value.length >= min && value.length <= max &&
   value.every(card => typeof card === "string" && cardPattern.test(card));
@@ -75,6 +77,32 @@ function validHistory(history, frame) {
     board.length === frame.board.length && board.every((card, index) => card === frame.board[index]);
 }
 
+function validArchive(frame) {
+  const {completed_hands: hands, match_statistics: stats} = frame;
+  if (hands === undefined && stats === undefined) return true;
+  if (!Array.isArray(hands) || !record(stats) || !seatValues(stats.wins, count) ||
+      !seatValues(stats.net, signed) || stats.net.A + stats.net.B !== 0) return false;
+  const counters = ["completed", "ties", "showdowns", "folds", "automatic_folds", "largest_pot", "retained", "evicted"];
+  if (Object.keys(stats).length !== counters.length + 2 || !counters.every(key => count(stats[key])) ||
+      stats.completed !== stats.wins.A + stats.wins.B + stats.ties || stats.completed !== stats.showdowns + stats.folds ||
+      stats.ties > stats.showdowns || stats.automatic_folds > stats.folds ||
+      stats.retained !== Math.min(stats.completed, 50) || stats.retained !== hands.length || stats.evicted + stats.retained !== stats.completed) return false;
+  return hands.every((hand, index) => {
+    if (!record(hand) || Object.keys(hand).length !== 13 ||
+        hand.hand_id !== stats.evicted + index + 1 || hand.hand_id > frame.hand_id ||
+        !positive(hand.revision) || hand.revision > frame.revision || (index && hand.revision <= hands[index - 1].revision) ||
+        !seats.includes(hand.dealer) || !historyStreets.includes(hand.street) || typeof hand.automatic !== "boolean" ||
+        !positive(hand.pot) || hand.pot > stats.largest_pot || !seatValues(hand.payouts, count) || hand.payouts.A + hand.payouts.B !== hand.pot ||
+        !seatValues(hand.starting_stacks, count) || !seatValues(hand.ending_stacks, count) ||
+        !seatValues(hand.net, signed) || hand.net.A + hand.net.B !== 0 ||
+        !seats.every(seat => hand.ending_stacks[seat] - hand.starting_stacks[seat] === hand.net[seat])) return false;
+    const revealed = [0, 3, 4, 5][historyStreets.indexOf(hand.street)];
+    return cards(hand.board, revealed) && (hand.outcome === "showdown"
+      ? hand.street === "river" && seatOrNull(hand.winner) && !hand.automatic
+      : hand.outcome === "fold" && seats.includes(hand.winner));
+  });
+}
+
 export function readSnapshot(frame, seat) {
   if (!record(frame) || frame.type !== "snapshot" || frame.seat !== seat ||
       !validUnit(frame.bet_unit) || !count(frame.revision) || !count(frame.lifecycle_revision) ||
@@ -107,7 +135,7 @@ export function readSnapshot(frame, seat) {
       automatic.source !== "server" || automatic.reason !== "turn_timeout")) return null;
   if (frame.status === "waiting") {
     return frame.lifecycle === "waiting" && frame.revision === 0 && frame.hand_id === undefined &&
-      frame.action_history === undefined ? frame : null;
+      frame.action_history === undefined && frame.completed_hands === undefined && frame.match_statistics === undefined ? frame : null;
   }
   if (frame.status !== "ready" || frame.lifecycle === "waiting" || !positive(frame.hand_id) ||
       !phases.includes(frame.phase) || !seats.includes(frame.button) || !seatOrNull(frame.actor) ||
@@ -123,6 +151,7 @@ export function readSnapshot(frame, seat) {
        (terminal && terminal.reason !== "engine") ||
        !pair(frame.result.showdown_hole_cards, value => cards(value, 2)))) return null;
   if (frame.action_history !== undefined && !validHistory(frame.action_history, frame)) return null;
+  if (!validArchive(frame)) return null;
   return frame;
 }
 
@@ -139,6 +168,7 @@ export function acceptsSnapshot(current, incoming) {
   if (!current) return true;
   return incoming.revision >= current.revision &&
     incoming.lifecycle_revision >= current.lifecycle_revision &&
+    (incoming.match_statistics?.completed ?? -1) >= (current.match_statistics?.completed ?? -1) &&
     (incoming.hand_id ?? 0) >= (current.hand_id ?? 0) &&
     (incoming.hand_id !== current.hand_id || (incoming.action_history?.length ?? 0) >= (current.action_history?.length ?? 0)) &&
     (!current.match_result || incoming.match_result?.reason === current.match_result.reason &&

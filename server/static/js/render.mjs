@@ -158,9 +158,59 @@ function renderHistory(view, status) {
   renderedHistoryCount = history.length;
 }
 
+const signedChips = value => value > 0 ? `+${value}` : String(value);
+
+function renderMatchHistory(view, status) {
+  const stats = view?.match_statistics;
+  const list = byId("match-hands");
+  const scroll = byId("match-scroll");
+  byId("match-history").hidden = !stats;
+  if (!stats) {
+    if (list.childElementCount) list.replaceChildren();
+    scroll.scrollTop = 0;
+    for (const detail of byId("match-score").querySelectorAll("dd")) detail.textContent = "";
+    return;
+  }
+  const seat = view.seat, opponent = seat === "A" ? "B" : "A";
+  byId("match-history-status").hidden = status === "connected";
+  byId("match-retention").hidden = stats.evicted === 0;
+  byId("match-empty").hidden = stats.completed !== 0;
+  scroll.hidden = stats.retained === 0;
+  text("match-completed", String(stats.completed));
+  text("match-your-wins", String(stats.wins[seat]));
+  text("match-opponent-wins", String(stats.wins[opponent]));
+  text("match-ties", String(stats.ties));
+  text("match-net", signedChips(stats.net[seat]));
+  text("match-largest", String(stats.largest_pot));
+  const first = view.completed_hands[0]?.hand_id;
+  if (first === undefined || Number(list.lastElementChild?.dataset.hand) === stats.completed) return;
+  while (list.firstElementChild && Number(list.firstElementChild.dataset.hand) < first) list.firstElementChild.remove();
+  const last = Number(list.lastElementChild?.dataset.hand ?? 0);
+  for (const hand of view.completed_hands) {
+    if (hand.hand_id <= last) continue;
+    const row = document.createElement("li");
+    row.dataset.hand = hand.hand_id;
+    const heading = document.createElement("strong");
+    const result = hand.winner === null ? "Split pot" : `${hand.winner === seat ? "You" : "Opponent"} won ${hand.outcome === "fold" ? "by fold" : "at showdown"}`;
+    heading.textContent = `Hand ${hand.hand_id} · ${result}${hand.automatic ? " (automatic fold)" : ""}`;
+    const detail = document.createElement("span");
+    detail.className = "history-meta";
+    detail.textContent = `Dealer ${hand.dealer} · ${hand.pot} chips awarded · Your net ${signedChips(hand.net[seat])}`;
+    row.append(heading, detail);
+    if (hand.board.length) {
+      const board = document.createElement("span");
+      board.className = "history-meta";
+      board.textContent = hand.board.map(([rank, suit]) => `${ranks[rank] ?? rank} of ${suits[suit][1]}`).join(", ");
+      row.append(board);
+    }
+    list.append(row);
+  }
+}
+
 export function renderTable(state) {
   const {session, snapshot: view, status, pending, recovering} = state;
   renderHistory(session ? view : null, status);
+  renderMatchHistory(session ? view : null, status);
   byId("landing").hidden = Boolean(session);
   byId("game").hidden = !session;
   byId("connection-label").hidden = !session;

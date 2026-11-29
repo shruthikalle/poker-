@@ -89,6 +89,25 @@ test("terminal controls require the current socket and the server eligibility sa
   assert.equal(readSnapshot(snapshot({room_release: eligible.room_release}), "A"), null);
 });
 
+test("completed summaries validate public fields, totals, and monotonic statistics", () => {
+  const hand = {hand_id: 1, dealer: "A", revision: 2, street: "preflop", outcome: "fold", winner: "B",
+    automatic: false, pot: 15, payouts: {A: 0, B: 15}, starting_stacks: {A: 500, B: 500},
+    ending_stacks: {A: 495, B: 505}, net: {A: -5, B: 5}, board: []};
+  const stats = {completed: 1, wins: {A: 0, B: 1}, ties: 0, showdowns: 0, folds: 1,
+    automatic_folds: 0, net: {A: -5, B: 5}, largest_pot: 15, retained: 1, evicted: 0};
+  const current = snapshot({hand_id: 2, revision: 4, completed_hands: [hand], match_statistics: stats});
+  assert.deepEqual(readSnapshot(current, "A"), current);
+  for (const broken of [{...hand, payouts: {A: 0, B: 14}}, {...hand, own_hole_cards: ["9h", "5h"]},
+    {...hand, board: ["9h", "5h"]}, {...hand, net: {A: -4, B: 4}}, {...hand, winner: null}]) {
+    assert.equal(readSnapshot({...current, completed_hands: [broken]}, "A"), null);
+  }
+  assert.equal(readSnapshot({...current, match_statistics: {...stats, ties: 1}}, "A"), null);
+  assert.equal(readSnapshot({...current, completed_hands: undefined}, "A"), null);
+  assert.ok(!acceptsSnapshot(current, snapshot({hand_id: 2, revision: 4})));
+  assert.ok(!acceptsSnapshot(current, {...current, match_statistics: {...stats, completed: 0}}));
+  assert.ok(acceptsSnapshot(current, {...current, hand_id: 3, revision: 8}));
+});
+
 test("command uses random identity and authoritative hand and engine revision", () => {
   const state = snapshot({hand_id: 2, revision: 9, lifecycle_revision: 4});
   const command = wireCommand("call", state);

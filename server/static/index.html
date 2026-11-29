@@ -121,6 +121,23 @@
         <p id="history-status" hidden>Last synchronized history</p>
         <div id="history-scroll" class="history-scroll" role="region" aria-label="Hand events" tabindex="0"></div>
       </section>
+      <section id="match-history" class="panel history" aria-labelledby="match-history-title" hidden>
+        <h2 id="match-history-title">Match history</h2>
+        <p id="match-history-status" class="history-meta" hidden>Last synchronized match history</p>
+        <dl id="match-score" class="match-score">
+          <div><dt>Completed</dt><dd id="match-completed"></dd></div>
+          <div><dt>Your wins</dt><dd id="match-your-wins"></dd></div>
+          <div><dt>Opponent wins</dt><dd id="match-opponent-wins"></dd></div>
+          <div><dt>Ties</dt><dd id="match-ties"></dd></div>
+          <div><dt>Your net chips</dt><dd id="match-net"></dd></div>
+          <div><dt>Largest pot</dt><dd id="match-largest"></dd></div>
+        </dl>
+        <p id="match-retention" class="history-meta" hidden>Showing the latest 50 hands. Statistics cover the whole match.</p>
+        <p id="match-empty" class="history-meta">Settled hands will appear here.</p>
+        <div id="match-scroll" class="history-scroll" role="region" aria-label="Completed hands" tabindex="0" hidden>
+          <ol id="match-hands" class="match-hands" role="list"></ol>
+        </div>
+      </section>
     </section>
     <dialog id="leave-dialog" aria-labelledby="leave-title">
       <form method="dialog">

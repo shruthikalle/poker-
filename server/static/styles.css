@@ -87,6 +87,10 @@ dt { font-size: .75rem; color: var(--muted); } dd { margin: .25rem 0 0; font-wei
 .history-street ol { list-style: none; margin: 0; padding: 0; }
 .history-street li { line-height: 1.55; padding: .18rem 0; overflow-wrap: anywhere; }
 .history-meta, #history-status { color: var(--muted); font-size: .9rem; }
+.match-score { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: .75rem 1rem; }
+.match-hands { list-style: none; margin: 0; padding: 0; }
+.match-hands li { border-top: 1px solid var(--line); padding: .65rem .2rem; line-height: 1.45; overflow-wrap: anywhere; }
+.match-hands span { display: block; }
 dialog { width: min(calc(100vw - 2rem), 30rem); padding: 1.3rem; border: 1px solid var(--line); background: var(--panel); color: inherit; border-radius: .75rem; }
 dialog::backdrop { background: #070e0bc9; }
 .dialog-actions { display: flex; justify-content: end; gap: .5rem; }
@@ -96,6 +100,12 @@ dialog::backdrop { background: #070e0bc9; }
   .felt { border-radius: 2rem; }
   .hero-cards { margin-bottom: 1.2rem; }
   .session-tools { align-items: start; }
+}
+@media (max-width: 600px) {
+  .site-header, .seat-label { flex-wrap: wrap; }
+  .seat-label { justify-content: center; }
+  .seat, .community { min-width: 0; max-width: 100%; padding-inline: .3rem; }
+  .card { width: min(clamp(2.25rem, 6.6vw, 4.3rem), 12vw); }
 }
 @media (max-width: 340px) {
   .join-row, .action-grid { grid-template-columns: 1fr; }
