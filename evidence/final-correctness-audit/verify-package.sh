@@ -30,12 +30,13 @@ run_app() {
   done
   curl --noproxy '*' -fsS http://127.0.0.1:8000/health
   printf '\n'
-  "$audit_root/browser-venv/bin/python" "$audit_root/checkout/evidence/final-correctness-audit/browser_audit.py" --case installed
+  "${audit_check[@]}"
   kill "$audit_pid"
   wait "$audit_pid" || test "$?" = 143
   trap - EXIT
 }
 printf '%s\n' '$ uv run --locked --no-dev uvicorn poker.server:create_app --factory --host 127.0.0.1 --port 8000 --workers 1 --ws websockets-sansio --ws-max-size 4096'
+audit_check=("$audit_root/browser-venv/bin/python" "$audit_root/checkout/evidence/final-correctness-audit/browser_audit.py" --case installed)
 run_app uv run --offline --locked --no-dev uvicorn poker.server:create_app --factory --host 127.0.0.1 --port 8000 --workers 1 --ws websockets-sansio --ws-max-size 4096
 printf '\n%s\n' '$ uv build --offline --wheel'
 uv build --offline --wheel --out-dir "$audit_root/dist"
@@ -61,6 +62,21 @@ cd "$audit_root/installed-cwd"
 env -u PYTHONPATH "$audit_root/wheel-venv/bin/python" -c 'from importlib.util import find_spec; import poker.server; assert "site-packages" in poker.server.__file__; assert find_spec("playwright") is None; print("Installed package imported from site-packages outside the checkout")'
 printf '%s\n' '$ <wheel venv>/bin/python -m uvicorn poker.server:create_app --factory --host 127.0.0.1 --port 8000 --workers 1 --ws websockets-sansio --ws-max-size 4096'
 run_app env -u PYTHONPATH "$audit_root/wheel-venv/bin/python" -m uvicorn poker.server:create_app --factory --host 127.0.0.1 --port 8000 --workers 1 --ws websockets-sansio --ws-max-size 4096
+if test -f "$audit_root/checkout/evidence/integration-hardening/installed_probe.py"; then
+  audit_check=("$audit_root/browser-venv/bin/python" "$audit_root/checkout/evidence/integration-hardening/installed_probe.py" 8000)
+  printf '%s\n' '$ <wheel venv>/bin/python <installed fixed PDF fixture on localhost>'
+  run_app env -u PYTHONPATH "$audit_root/wheel-venv/bin/python" -c '
+import uvicorn
+from poker.rooms import RoomManager
+from poker.server import create_app
+from server.clock import SECOND
+from server.fixtures import fixed_pdf_deck
+
+uvicorn.run(
+    create_app(RoomManager(deck=fixed_pdf_deck()), grace_duration=SECOND),
+    host="127.0.0.1", port=8000, workers=1, ws="websockets-sansio", ws_max_size=4096,
+)'
+fi
 cd "$audit_root/checkout"
 test -z "$(git status --porcelain)"
 printf '%s\n' 'Clean checkout remained clean after verification.'
