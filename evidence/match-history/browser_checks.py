@@ -59,7 +59,40 @@ def compare(traces, revision):
         assert json.dumps(hidden) not in json.dumps(first), "private detail in archive"
 
 
-def run(first, second):
+def wrong_turn_router(page, outcomes):
+    """Use B's authenticated connection to bypass the disabled UI in this test."""
+    submitted = False
+
+    def route(client):
+        upstream = client.connect_to_server()
+
+        def receive(payload):
+            nonlocal submitted
+            frame = json.loads(payload)
+            if not submitted and frame.get("lifecycle") == "active":
+                assert frame["seat"] == "B" and frame["actor"] == "A"
+                submitted = True
+                upstream.send(
+                    json.dumps(
+                        {
+                            "type": "action",
+                            "hand_id": frame["hand_id"],
+                            "expected_revision": frame["revision"],
+                            "action_id": "wrong-turn-browser-audit",
+                            "action": "fold",
+                        }
+                    )
+                )
+            elif frame.get("action_id") == "wrong-turn-browser-audit":
+                outcomes.append(frame["error_code"])
+            client.send(payload)
+
+        upstream.on_message(receive)
+
+    page.route_web_socket("**/ws", route)
+
+
+def run(first, second, *, adversarial=False):
     with (
         server("public_history") as base,
         first.new_context(base_url=base) as ac,
@@ -67,11 +100,20 @@ def run(first, second):
     ):
         a, b = ac.new_page(), bc.new_page()
         traces = [observe_wire(page) for page in (a, b)]
+        rejected, transmitted = [], []
+        if adversarial:
+            wrong_turn_router(b, rejected)
+            lost_ack_router(transmitted)(a)
         for page in (a, b):
             page.goto(base)
         seat_players(a, b)
         for page in (a, b):
             expect(page.locator("#match-empty")).to_be_visible()
+        if adversarial:
+            expect(button(b, "Fold")).to_be_disabled()
+            for page in (a, b):
+                wait_text(page, "#pot", "15 chips")
+            assert rejected == ["WRONG_TURN"]
         play(a, b, base)
         completed(a, 1)
         completed(b, 1)
@@ -134,6 +176,11 @@ def run(first, second):
         seat_players(replacement, b)
         completed(replacement, 0)
         completed(b, 0)
+        if adversarial:
+            assert transmitted[:2] and transmitted[0] == transmitted[1]
+            print(
+                "PASS wrong-turn rejection and unchanged pot; lost call acknowledgment replayed exactly"
+            )
         print(
             "PASS fold and settled showdown, identical wire data, refresh, replacement, interrupted match, release and empty successor"
         )
@@ -264,6 +311,7 @@ if __name__ == "__main__":
     parser.add_argument("--browser", choices=engines, default="chromium")
     parser.add_argument("--peer", choices=engines)
     parser.add_argument("--extra", choices=("full", "tie", "lost-settlement"))
+    parser.add_argument("--adversarial", action="store_true")
     args = parser.parse_args()
     with sync_playwright() as playwright, ExitStack() as stack:
         first = stack.enter_context(getattr(playwright, args.browser).launch())
@@ -283,4 +331,4 @@ if __name__ == "__main__":
         elif args.extra == "lost-settlement":
             lost_settlement(first)
         else:
-            run(first, second)
+            run(first, second, adversarial=args.adversarial)

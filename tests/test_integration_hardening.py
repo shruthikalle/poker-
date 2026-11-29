@@ -260,24 +260,30 @@ class CombinedTransportTests(unittest.TestCase):
                     self.assertEqual(recovered[key], opening[key], key)
 
 
+def compete(first, second):
+    gate = Barrier(2)
+
+    def launch(operation):
+        gate.wait(timeout=2)
+        return operation()
+
+    with ThreadPoolExecutor(max_workers=2) as threads:
+        calls = [threads.submit(launch, operation) for operation in (first, second)]
+        return [call.result(timeout=3) for call in calls]
+
+
 class CompetingTransitionTests(unittest.TestCase):
     def test_concurrent_read_and_settlement_observe_whole_transactions(self):
         hand = Hand()
-        gate = Barrier(2)
 
         def settle():
-            gate.wait(timeout=2)
             hand.game.submit("A", hand.connections["A"], action("fold", 1, "fold"))
 
         def observe():
-            gate.wait(timeout=2)
             for _ in range(8):
                 hand.game.snapshot("B", hand.connections["B"])
 
-        with ThreadPoolExecutor(max_workers=2) as threads:
-            calls = (threads.submit(settle), threads.submit(observe))
-            for call in calls:
-                call.result(timeout=3)
+        compete(settle, observe)
         frames = hand.drain()["B"]
         revisions = [frame["revision"] for frame in frames]
         self.assertEqual(revisions, sorted(revisions))
@@ -291,6 +297,53 @@ class CompetingTransitionTests(unittest.TestCase):
                 expected,
             )
         print(f"Concurrent fold/snapshots: observed revisions {revisions}", flush=True)
+
+    def test_fold_racing_with_peer_disconnect_is_wholly_settled_or_paused(self):
+        hand = Hand()
+        a, b = (hand.connections[seat] for seat in ("A", "B"))
+        compete(
+            lambda: hand.game.submit("A", a, action("fold", 1, "fold")),
+            lambda: hand.game.detach("B", b),
+        )
+        [ack] = [frame for frame in hand.drain()["A"] if frame["type"] == "action_ack"]
+        view = hand.view()
+        if ack["accepted"]:
+            self.assertEqual((view["revision"], view["pot"]), (2, 0))
+            self.assertEqual(view["match_statistics"]["completed"], 1)
+            self.assertEqual(view["completed_hands"][0]["payouts"], {"A": 0, "B": 15})
+        else:
+            self.assertEqual(ack["error_code"], "MATCH_PAUSED")
+            self.assertEqual((view["revision"], view["pot"]), (1, 15))
+            self.assertEqual(view["completed_hands"], [])
+        self.assertFalse(view["presence"]["B"])
+        print(f"Concurrent fold/disconnect: accepted={ack['accepted']}", flush=True)
+
+    def test_competing_ready_and_exact_replay_deal_only_once(self):
+        hand = Hand()
+        hand.move("A", "fold")
+        a, b = (hand.connections[seat] for seat in ("A", "B"))
+        compete(
+            lambda: hand.game.submit("A", a, ready("ready-A", 2)),
+            lambda: hand.game.submit("B", b, ready("ready-B", 2)),
+        )
+        acknowledgments = {
+            seat: next(frame for frame in frames if frame["type"] == "action_ack")
+            for seat, frames in hand.drain().items()
+        }
+        accepted = [seat for seat, ack in acknowledgments.items() if ack["accepted"]]
+        [first] = accepted
+        second = "B" if first == "A" else "A"
+        self.assertEqual(acknowledgments[second]["error_code"], "STALE_REVISION")
+        self.assertEqual(
+            hand.send(first, ready(f"ready-{first}", 2))[0], acknowledgments[first]
+        )
+        self.assertTrue(hand.send(second, ready("ready-refresh", 3))[0]["accepted"])
+        view = hand.view()
+        self.assertEqual(
+            (view["revision"], view["hand_id"], view["button"]), (4, 2, "B")
+        )
+        self.assertEqual(view["match_statistics"]["completed"], 1)
+        print(f"Concurrent Ready: {first} won revision 2; one next hand", flush=True)
 
     def test_exact_timeout_and_late_player_fold_count_once(self):
         hand = Hand()
