@@ -11,6 +11,55 @@ from websockets.sync.client import connect
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "public-action-history"))
 from history_probe import authenticate, receive, send, snapshot  # noqa: E402
 
+HAND_FIELDS = {
+    "type",
+    "status",
+    "seat",
+    "bet_unit",
+    "revision",
+    "lifecycle",
+    "lifecycle_revision",
+    "presence",
+    "turn_clock",
+    "disconnect_grace",
+    "match_result",
+    "last_automatic_action",
+    "action_history",
+    "completed_hands",
+    "match_statistics",
+    "hand_id",
+    "phase",
+    "button",
+    "actor",
+    "stacks",
+    "contributions",
+    "pot",
+    "board",
+    "raise_count",
+    "ready_seats",
+    "own_hole_cards",
+    "legal_actions",
+    "can_ready",
+    "result",
+    "match_winner",
+    "bet_increment",
+}
+SUMMARY_FIELDS = {
+    "hand_id",
+    "dealer",
+    "revision",
+    "street",
+    "outcome",
+    "winner",
+    "automatic",
+    "pot",
+    "payouts",
+    "starting_stacks",
+    "ending_stacks",
+    "net",
+    "board",
+}
+
 
 def move(socket, revision, action):
     send(
@@ -24,9 +73,15 @@ def move(socket, revision, action):
 
 
 def private(view, peer):
+    terminal_fields = {"room_release"} if view["lifecycle"] == "complete" else set()
+    assert set(view) == HAND_FIELDS | terminal_fields
     assert len(view["own_hole_cards"]) == 2
+    # A card from a previous public board can be dealt privately in this hand.
+    summaries = view["completed_hands"]
+    assert all(set(summary) == SUMMARY_FIELDS for summary in summaries)
+    current = {key: value for key, value in view.items() if key != "completed_hands"}
     assert all(
-        json.dumps(card) not in json.dumps(view) for card in peer["own_hole_cards"]
+        json.dumps(card) not in json.dumps(current) for card in peer["own_hole_cards"]
     )
 
 
@@ -85,6 +140,7 @@ def run(port):
             }
             assert view["stacks"] == {"A": 510, "B": 490}
             assert view["completed_hands"][0]["payouts"] == {"A": 20, "B": 0}
+            assert view["completed_hands"][0]["board"] == view["board"]
             assert view["match_statistics"]["completed"] == 1
 
         for index, socket in enumerate((a, b), start=9):
@@ -104,6 +160,9 @@ def run(port):
             authenticate(returning, guest)
             restored = snapshot(returning, 11, "complete")
             assert restored["completed_hands"] == views[0]["completed_hands"]
+            previous_board = set(restored["completed_hands"][0]["board"])
+            for view in (terminal, restored):
+                assert previous_board.intersection(view["own_hole_cards"])
             private(terminal, restored)
             private(restored, terminal)
             send(a, type="acknowledge_result")

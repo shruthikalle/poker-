@@ -70,16 +70,27 @@ if test -f "$audit_root/checkout/evidence/integration-hardening/installed_probe.
   audit_check=("$audit_root/browser-venv/bin/python" "$audit_root/checkout/evidence/integration-hardening/installed_probe.py" 8000)
   printf '%s\n' '$ <wheel venv>/bin/python <installed fixed PDF fixture on localhost>'
   run_app env -u PYTHONPATH "$audit_root/wheel-venv/bin/python" -c '
+from unittest.mock import patch
+
 import uvicorn
 from poker.rooms import RoomManager
 from poker.server import create_app
 from server.clock import SECOND
 from server.fixtures import fixed_pdf_deck
 
-uvicorn.run(
-    create_app(RoomManager(deck=fixed_pdf_deck()), grace_duration=SECOND),
-    host="127.0.0.1", port=8000, workers=1, ws="websockets-sansio", ws_max_size=4096,
-)'
+deck = fixed_pdf_deck()
+
+class FixtureShuffle:
+    def shuffle(self, cards):
+        # Both seats receive a card that appeared on the previous public board.
+        cards[:] = list(dict.fromkeys(("Ah", "Kh", *deck)))
+
+with patch("poker.engine.SystemRandom", FixtureShuffle):
+    uvicorn.run(
+        create_app(RoomManager(deck=deck), grace_duration=SECOND),
+        host="127.0.0.1", port=8000, workers=1, ws="websockets-sansio", ws_max_size=4096,
+    )
+'
 fi
 cd "$audit_root/checkout"
 test -z "$(git status --porcelain)"
