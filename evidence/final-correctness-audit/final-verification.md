@@ -1,12 +1,12 @@
 # Integrated correctness and release verification
 
-The candidate verifies the implemented PDF and legacy rules and recovers retained terminal rooms after socket loss. Code freeze remains gated on reconciliation against the original rules document, explicit joint rules and interrupted-pot approval, joint candidate review, and publication. The exact candidate commit, tree, and remote revision are reported alongside this record.
+The candidate verifies the implemented PDF and legacy rules and recovers retained terminal rooms after socket loss. The original proposal and comprehensive spec have been reconciled with the implemented contracts. Code freeze remains gated on explicit joint rules and interrupted-pot approval, joint candidate review, and publication. The exact candidate commit, tree, and remote revision are reported alongside this record.
 
 ## Starting point, scope, and ownership
 
 The verified starting main and fetched remote main were `9fc32387279afa8b8bc9a1daeaba24b323d4b1a3` at tree `59c181a8d9783e1bd142090e98d53967fe1ba326` with 78 reachable commits. The starting tree was clean. Fetches showed no newer remote main commit or unmerged remote branches, and GitHub returned no open pull requests. The baseline passed 173 Python tests normally and with warnings as errors, and 19 JavaScript tests. The existing history gives 64 reachable commits to Deepthi and 14 to shruthikalle at baseline. The application includes Shruthik's engine, first lobby and PDF migration, and Deepthi's room admission, coordinator, transport, clocks, histories, browser and verification.
 
-The [requirements matrix and joint review](requirements-verification.md) cover earlier milestones, implementation ownership, the original acceptance list as supplied in the brief, rules and interrupted pot. The original proposal and comprehensive rules PDF are still needed for primary-source reconciliation. The jointly recorded 50-hand archive approval stands. The final rules, interrupted-pot policy and residual transport risk await both partners' review.
+The [requirements matrix and joint review](requirements-verification.md) cover earlier milestones, implementation ownership, the original proposal, the comprehensive spec and the interrupted pot. The jointly recorded 50-hand archive approval stands. The final rules, interrupted-pot policy and residual transport risk await both partners' review.
 
 ## Independent poker answers and application projections
 
@@ -66,8 +66,8 @@ The evidence commit updates the requirements and release record. The remote rema
 
 | Gate | Status and evidence or action required |
 | --- | --- |
-| 1. Proposal behavior | Pass against the original acceptance list supplied in the brief. |
-| 2. Comprehensive rules reconciliation | Blocked. Obtain the definitive PDF and reconcile its text with the engine, protocol and browser. |
+| 1. Proposal behavior | Pass for the two-browser demonstration in proposal §§1–2. Cross-host play remains unverified. |
+| 2. Comprehensive rules reconciliation | Pass for technical reconciliation. The matrix records source proposals, implemented choices, and example protocol differences. Joint sign-off is Gate 3. |
 | 3. Joint rules and interrupted-pot approval | Blocked. Record explicit approval from both partners for each policy. |
 | 4. Default PDF gameplay | Pass. Prepared and normal application checks passed. |
 | 5. Legacy compatibility | Pass. Legacy engine, live, mixed-browser and seeded checks passed. |
@@ -87,4 +87,4 @@ The evidence commit updates the requirements and release record. The remote rema
 | 19. Working tree | Pass after the final local commit and exact revision verification. |
 | 20. Partner candidate review | Blocked. Both partners must review the final candidate and acknowledge residual transport risk. |
 
-The remaining software prerequisites for the joint demonstration are primary-source reconciliation, explicit joint sign-off, and publication and re-verification of the reviewed revision. Keep the demonstration host awake through the retention interval. The intermittent closure cause is an important residual limitation with a verified recovery path. Physical mobile, assistive-technology and process RSS checks are unverified environments or measurements. One-room trusted-loopback use remains the deployment boundary.
+The remaining software prerequisites for the joint demonstration are explicit joint sign-off and publication and re-verification of the reviewed revision. Keep the demonstration host awake through the retention interval. The intermittent closure cause is an important residual limitation with a verified recovery path. Cross-host play, physical mobile, assistive technology and process RSS are unverified. One-room trusted-loopback use remains the deployment boundary.
