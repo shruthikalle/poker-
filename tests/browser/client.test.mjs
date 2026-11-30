@@ -237,7 +237,7 @@ test("socket authority, stale generation, bounded reconnect and replacement", ()
   old.open();
   assert.equal(conn.state, "authenticating");
   assert.deepEqual(JSON.parse(old.sent[0]), {type: "auth", token: "fixture-token", protocol: "gameplay.v1"});
-  conn.synchronized(false);
+  conn.synchronized();
   assert.equal(conn.state, "connected");
   old.close();
   assert.equal(conn.state, "reconnecting");
@@ -271,7 +271,7 @@ test("a retired connection cannot revive its own socket or deliver late snapshot
   connection.connect();
   const socket = connection.socket;
   socket.open();
-  connection.synchronized(true);
+  connection.synchronized();
   socket.emit("close", {code: 4001});
   socket.emit("message", {data: '{"type":"snapshot"}'});
   connection.setAvailable("network", false);
@@ -289,11 +289,7 @@ test("explicit terminal recovery retries a transient failure and stops on retire
     cancel(key) { timers.delete(key); }});
   connection.connect();
   connection.socket.open();
-  connection.synchronized(true);
-  connection.socket.close();
-  assert.equal(connection.state, "offline");
-  assert.equal(timers.size, 0);
-
+  connection.synchronized();
   connection.retryManually();
   connection.socket.close();
   assert.equal(connection.state, "reconnecting");
@@ -350,7 +346,7 @@ test("heartbeat and browser hints relinquish stale authority without reviving re
   }
   connection.connect();
   connection.socket.open();
-  connection.synchronized(false);
+  connection.synchronized();
   runTimer(6000);
   assert.equal(connection.socket.sent.at(-1), '{"type":"ping"}');
   connection.socket.emit("message", {data: '{"type":"pong"}'});

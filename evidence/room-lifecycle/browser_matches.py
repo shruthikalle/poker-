@@ -15,9 +15,31 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "browser-interface"
 from browser_smoke import server, wait_text  # noqa: E402
 
 STORAGE = "heads-up-session-v1"
-DROP_CLOSE = """() => {
+DROP_CLOSE = """({captureTerminal, detailedTrace}) => {
   const evidence = globalThis.releaseProbe = {dropNext: false, dropped: 0, sent: 0};
+  let socketCount = 0;
   class ProbeSocket extends WebSocket {
+    constructor(url) {
+      super(url);
+      if (detailedTrace) {
+        this.traceAlias = ++socketCount;
+        globalThis.fixtureTrace?.("socket_created", this.traceAlias);
+        this.addEventListener("message", ({data}) => {
+          if (JSON.parse(data).type === "pong") globalThis.fixtureTrace?.("app_pong", this.traceAlias);
+        });
+      }
+      if (!captureTerminal) return;
+      evidence.socket = this;
+      this.addEventListener("message", ({data}) => {
+        const {type, revision, lifecycle_revision, match_result, result, pot, stacks,
+          room_release, action_history, completed_hands, match_statistics, legal_actions} = JSON.parse(data);
+        if (type === "snapshot" && match_result) {
+          evidence.terminalSocket = this;
+          evidence.terminal = {revision, lifecycle_revision, match_result, result, pot, stacks,
+            room_release, action_history, completed_hands, match_statistics, legal_actions};
+        }
+      });
+    }
     send(payload) {
       const kind = JSON.parse(payload).type;
       if (kind === "auth" && evidence.failNextRecovery) {
@@ -28,12 +50,16 @@ DROP_CLOSE = """() => {
       }
       if (kind === "release_room") evidence.sent++;
       if (["auth", "release_room", "snapshot_request"].includes(kind)) globalThis.fixtureTrace?.("send", kind);
+      if (detailedTrace && ["auth", "ping", "acknowledge_result"].includes(kind)) {
+        globalThis.fixtureTrace?.("app_" + kind, this.traceAlias);
+      }
       super.send(payload);
     }
     addEventListener(type, listener, options) {
       if (type !== "close") return super.addEventListener(type, listener, options);
       super.addEventListener(type, event => {
         globalThis.fixtureTrace?.("close_callback", event.code);
+        if (detailedTrace) globalThis.fixtureTrace?.("socket_closed", {alias: this.traceAlias, code: event.code});
         if (event.code === 4001 && evidence.dropNext) {
           evidence.dropNext = false;
           evidence.dropped++;
@@ -45,40 +71,52 @@ DROP_CLOSE = """() => {
   globalThis.WebSocket = ProbeSocket;
 }"""
 
-TRACE_INIT = """() => {
+TRACE_INIT = """detailed => {
   globalThis.fixtureTrace = (event, value) => console.debug('ROLLOVER_TRACE ' + JSON.stringify({event, value,
     ms: performance.now(), visible: document.visibilityState}));
   document.addEventListener('visibilitychange', () => fixtureTrace('visibility', document.visibilityState));
   document.addEventListener('DOMContentLoaded', () => {
     const label = document.querySelector('#connection-label');
+    if (!label) return;
     new MutationObserver(() => fixtureTrace('connection_state', label.textContent)).observe(label, {subtree: true, childList: true, characterData: true});
+    if (!detailed) return;
+    const release = document.querySelector('#release-room');
+    new MutationObserver(() => fixtureTrace('release_enabled', !release.disabled)).observe(release, {attributes: true, attributeFilter: ['disabled']});
+    let previous = performance.now();
+    setInterval(() => {
+      const now = performance.now();
+      fixtureTrace('event_loop_sample', Math.max(0, now - previous - 5000));
+      previous = now;
+    }, 5000);
   });
 }"""
 
 
-def trace_context(context, path, seat):
-    context.add_init_script(f"({TRACE_INIT})()")
+def trace_context(context, path, seat, *, detailed):
+    context.add_init_script(f"({TRACE_INIT})({json.dumps(detailed)})")
+    page_alias = 0
 
     def bind(page):
+        nonlocal page_alias
+        page_alias += 1
+        identity = {"seat": seat, "page": page_alias} if detailed else {"seat": seat}
+
         def record(message):
             if message.text.startswith("ROLLOVER_TRACE "):
                 event = json.loads(message.text.split(" ", 1)[1])
-                with path.open("a", encoding="utf-8") as output:
-                    output.write(
-                        json.dumps(
-                            {
-                                "side": "browser",
-                                "seat": seat,
-                                "ns": monotonic_ns(),
-                                **event,
-                            }
-                        )
-                        + "\n"
-                    )
+                write_trace(path, "browser", **identity, **event)
 
         page.on("console", record)
 
     context.on("page", bind)
+
+
+def write_trace(path, side, event, **data):
+    with path.open("a", encoding="utf-8") as output:
+        output.write(
+            json.dumps({"side": side, "ns": monotonic_ns(), "event": event, **data})
+            + "\n"
+        )
 
 
 def open_match(a, b):
@@ -109,7 +147,7 @@ def advance_server(page, base, seconds):
     assert response.status == 204
 
 
-def forfeit(a, b, base, controlled):
+def forfeit(a, b, base, controlled, *, stack=495):
     b.goto("about:blank")
     a.bring_to_front()
     if controlled:
@@ -117,7 +155,7 @@ def forfeit(a, b, base, controlled):
         advance_server(a, base, 3)
     wait_text(a, "#result-title", "Player A wins the match by forfeit")
     expect(a.locator("#result-detail")).to_contain_text("pot remains unawarded")
-    wait_text(a, "#your-stack", "495 chips")
+    wait_text(a, "#your-stack", f"{stack} chips")
     wait_text(a, "#pot", "15 chips")
     expect(a.locator("#opponent-cards .face")).to_have_count(0)
     expect(a.locator("#turn-clock")).to_be_hidden()
@@ -161,28 +199,74 @@ def replace_tab(page, base, controlled):
     return replacement
 
 
+def recover_terminal(a, b, code):
+    before = [page.evaluate("releaseProbe.terminal") for page in (a, b)]
+    for frame in before:
+        assert frame["room_release"]["acknowledged"] == {"A": True, "B": False}
+        assert not frame["room_release"]["eligible"]
+        assert frame["result"] is None and frame["pot"] == 15
+        assert frame["match_statistics"]["completed"] == 1
+        assert len(frame["completed_hands"]) == 1
+        assert frame["legal_actions"] == []
+    for page in (a, b):
+        page.evaluate("""() => {
+            releaseProbe.interrupted = releaseProbe.socket;
+            releaseProbe.socket.close(4100);
+        }""")
+    for page, frame in zip((a, b), before, strict=True):
+        page.wait_for_function(
+            "() => releaseProbe.terminalSocket !== releaseProbe.interrupted",
+            timeout=4000,
+        )
+        assert page.evaluate("releaseProbe.terminal") == frame
+        wait_text(page, "#room-code", code)
+        expect(release(page)).to_be_disabled()
+    print(
+        "PASS both terminal sockets recovered automatically with the same revisions,"
+        " one acknowledgment, interrupted pot and settled history",
+        flush=True,
+    )
+
+
 def run(
-    first, second, *, retention, controlled, trace_path=None, interrupt_recovery=False
+    first,
+    second,
+    *,
+    retention,
+    controlled,
+    trace_path=None,
+    interrupt_recovery=False,
+    interrupt_terminal=False,
+    detailed_trace=False,
 ):
     factory = "public_history" if controlled else "room_lifecycle"
     if trace_path:
         factory = "traced_room_lifecycle"
+
+    def record(event, **data):
+        write_trace(trace_path, "harness", event, **data)
+
     with (
-        server(factory) as base,
+        server(factory, record=record if detailed_trace else None) as base,
         first.new_context(viewport={"width": 390, "height": 844}) as ac,
         second.new_context() as bc,
     ):
         if trace_path:
-            trace_context(ac, trace_path, "A")
-            trace_context(bc, trace_path, "B")
-        ac.add_init_script(f"({DROP_CLOSE})()")
-        bc.add_init_script(f"({DROP_CLOSE})()")
+            trace_context(ac, trace_path, "A", detailed=detailed_trace)
+            trace_context(bc, trace_path, "B", detailed=detailed_trace)
+        probe_options = json.dumps(
+            {"captureTerminal": interrupt_terminal, "detailedTrace": detailed_trace}
+        )
+        for context in (ac, bc):
+            context.add_init_script(f"({DROP_CLOSE})({probe_options})")
         a, b = ac.new_page(), bc.new_page()
         for page in (a, b):
             page.goto(base)
         codes, credentials = set(), set()
         old_page = None
         for match in range(1, 4):
+            if detailed_trace:
+                record("match_started", room=match - 1)
             code, tokens = open_match(a, b)
             assert (
                 code not in codes
@@ -198,7 +282,15 @@ def run(
                 assert_lobby(old_page)
                 old_page.close()
                 old_page = None
-            forfeit(a, b, base, controlled)
+            interrupted_second_hand = match == 3 and interrupt_terminal
+            if interrupted_second_hand:
+                a.get_by_role("button", name="Fold", exact=True).click()
+                for page in (a, b):
+                    page.get_by_role("button", name="Ready", exact=True).click()
+                wait_text(a, "#game-title", "Hand 2 · Preflop")
+            forfeit(
+                a, b, base, controlled, stack=485 if interrupted_second_hand else 495
+            )
             expect(a.locator("#release-countdown")).to_contain_text("retention")
             assert a.evaluate("document.documentElement.scrollWidth <= innerWidth")
             b.goto(base)
@@ -245,7 +337,12 @@ def run(
             else:
                 acknowledge(a).click()
                 expect(a.locator("#release-status")).to_contain_text("You acknowledged")
+                expect(b.locator("#release-status")).to_contain_text(
+                    "Opponent acknowledged"
+                )
                 expect(release(b)).to_be_disabled()
+                if interrupt_terminal:
+                    recover_terminal(a, b, code)
                 if not retention:
                     acknowledge(b).click()
                 b.bring_to_front()
@@ -259,7 +356,7 @@ def run(
             assert_lobby(a)
             assert_lobby(b)
             print(
-                f"PASS match {match}: fresh hand 1, 495/490 + pot 15, private terminal result, explicit release",
+                f"PASS match {match}: fresh 495/490 + pot 15, private terminal result, explicit release",
                 flush=True,
             )
         assert len(codes) == 3 and len(credentials) == 6
@@ -287,8 +384,14 @@ if __name__ == "__main__":
     parser.add_argument("--retention", action="store_true")
     parser.add_argument("--controlled-clock", action="store_true")
     parser.add_argument("--trace", type=Path)
+    parser.add_argument("--trace-runtime", action="store_true")
     parser.add_argument("--interrupt-recovery", action="store_true")
+    parser.add_argument("--interrupt-terminal", action="store_true")
     args = parser.parse_args()
+    if args.trace_runtime and not args.trace:
+        parser.error("--trace-runtime requires --trace")
+    if args.interrupt_terminal and not (args.controlled_clock and args.retention):
+        parser.error("--interrupt-terminal requires --controlled-clock and --retention")
     with sync_playwright() as playwright, ExitStack() as stack:
         first = stack.enter_context(getattr(playwright, args.browser).launch())
         second = (
@@ -304,7 +407,13 @@ if __name__ == "__main__":
             if args.controlled_clock:
                 parser.error("use --trace with the wall-clock fixture")
             stack.enter_context(
-                patch.dict(environ, {"POKER_ROLLOVER_TRACE": str(args.trace.resolve())})
+                patch.dict(
+                    environ,
+                    {
+                        "POKER_ROLLOVER_TRACE": str(args.trace.resolve()),
+                        "POKER_ROLLOVER_TRACE_RUNTIME": str(int(args.trace_runtime)),
+                    },
+                )
             )
         run(
             first,
@@ -313,4 +422,6 @@ if __name__ == "__main__":
             controlled=args.controlled_clock,
             trace_path=args.trace,
             interrupt_recovery=args.interrupt_recovery,
+            interrupt_terminal=args.interrupt_terminal,
+            detailed_trace=args.trace_runtime,
         )

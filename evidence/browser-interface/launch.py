@@ -49,7 +49,9 @@ def room_lifecycle():
 
 def traced_room_lifecycle():
     """Record lifecycle metadata in the dedicated fixture subprocess."""
+    import asyncio
     import json
+    from contextlib import asynccontextmanager, suppress
     from itertools import count
     from os import environ
     from time import monotonic_ns
@@ -63,6 +65,7 @@ def traced_room_lifecycle():
     from server.coordinator import GameCoordinator
 
     path = environ["POKER_ROLLOVER_TRACE"]
+    detailed = environ.get("POKER_ROLLOVER_TRACE_RUNTIME") == "1"
     aliases = count(1)
 
     def trace(event, **data):
@@ -143,8 +146,95 @@ def traced_room_lifecycle():
         return frame
 
     def traced_keepalive_timeout(self):
-        trace("transport_keepalive_timeout")
+        if detailed:
+            trace("transport_keepalive_timeout", **transport_metadata(self))
+        else:
+            trace("transport_keepalive_timeout")
         return keepalive_timeout(self)
+
+    def transport_metadata(transport):
+        return {
+            "socket": getattr(transport, "scope", {}).get("fixture_alias"),
+            "pending_inbound": transport.queue.qsize(),
+            "writable": transport.writable.is_set(),
+        }
+
+    app = room_lifecycle()
+    if detailed:
+        protocol = WebSocketsSansIOProtocol
+        ping, pong, lost = (
+            protocol.send_keepalive_ping,
+            protocol.handle_pong,
+            protocol.connection_lost,
+        )
+        write = Connection._write
+
+        def traced_ping(self):
+            ping(self)
+            if self.pending_ping_payload is not None:
+                trace("transport_ping", **transport_metadata(self))
+
+        def traced_pong(self, frame):
+            outstanding = self.pending_ping_payload is not None
+            pong(self, frame)
+            if outstanding and self.pending_ping_payload is None:
+                trace(
+                    "transport_pong",
+                    rtt_ms=self.last_ping_rtt * 1000,
+                    **transport_metadata(self),
+                )
+
+        def traced_lost(self, exc):
+            trace(
+                "transport_lost",
+                error=type(exc).__name__ if exc else None,
+                **transport_metadata(self),
+            )
+            return lost(self, exc)
+
+        async def traced_write(self):
+            def writer_event(event):
+                trace(
+                    event,
+                    socket=self.websocket.scope.get("fixture_alias"),
+                    room=self.generation,
+                    pending_outbound=self.queue.qsize(),
+                    closing=self.closing.is_set(),
+                )
+
+            writer_event("writer_start")
+            try:
+                await write(self)
+            finally:
+                writer_event("writer_exit")
+
+        async def sample_loop():
+            loop = asyncio.get_running_loop()
+            while True:
+                target = loop.time() + 5
+                await asyncio.sleep(5)
+                trace("event_loop_sample", delay_ms=max(0, loop.time() - target) * 1000)
+
+        lifespan = app.router.lifespan_context
+
+        @asynccontextmanager
+        async def traced_lifespan(app):
+            async with lifespan(app):
+                sampler = asyncio.create_task(sample_loop())
+                trace("lifespan_start")
+                try:
+                    yield
+                finally:
+                    sampler.cancel()
+                    with suppress(asyncio.CancelledError):
+                        await sampler
+                    trace("lifespan_end")
+
+        app.router.lifespan_context = traced_lifespan
+        protocol.send_keepalive_ping = traced_ping
+        protocol.handle_pong = traced_pong
+        protocol.connection_lost = traced_lost
+        Connection._write = traced_write
 
     GameCoordinator.attach = traced_attach
     GameCoordinator._set_timing = traced_timing
@@ -153,7 +243,7 @@ def traced_room_lifecycle():
     WebSocket.close = traced_close
     WebSocket.receive = traced_receive
     WebSocketsSansIOProtocol.keepalive_timeout = traced_keepalive_timeout
-    return room_lifecycle()
+    return app
 
 
 def public_history():

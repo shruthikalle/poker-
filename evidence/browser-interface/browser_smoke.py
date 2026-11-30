@@ -18,7 +18,7 @@ CHECK_PATH = ("A", "B", "B", "A", "B", "A", "B", "A")
 
 
 @contextmanager
-def server(factory, number=None):
+def server(factory, number=None, *, record=None):
     if number is None:
         with socket.socket() as port:
             port.bind(("127.0.0.1", 0))
@@ -44,11 +44,15 @@ def server(factory, number=None):
     ]
     with Popen(cmd, stdout=DEVNULL) as process:
         try:
+            if record:
+                record("server_spawned")
             limit = monotonic() + 6
             while monotonic() < limit and process.poll() is None:
                 try:
                     with urlopen(base + "/health", timeout=0.4) as response:
                         if response.status == 200:
+                            if record:
+                                record("server_ready")
                             break
                 except (URLError, TimeoutError):
                     sleep(0.05)
@@ -56,11 +60,16 @@ def server(factory, number=None):
                 raise AssertionError("the fixture server did not start")
             yield base
         finally:
+            if record:
+                record("server_teardown", running=process.poll() is None)
             process.terminate()
             try:
                 process.wait(3)
             except TimeoutExpired:
                 process.kill()
+                process.wait(3)
+            if record:
+                record("server_exit", returncode=process.returncode)
 
 
 def wait_text(page, selector, value):

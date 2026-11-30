@@ -113,7 +113,6 @@ export class GameplayConnection {
     this.state = "idle";
     this.generation = 0;
     this.attempt = 0;
-    this.terminal = false;
     this.socket = null;
     this.retry = null;
     this.timeout = null;
@@ -167,7 +166,7 @@ export class GameplayConnection {
       this.status("replaced");
     } else if (code === 4001) {
       this.status("retired");
-    } else if (this.terminal || this.attempt >= 11) {
+    } else if (this.attempt >= 11) {
       this.status("offline");
     } else {
       this.status("reconnecting");
@@ -185,9 +184,8 @@ export class GameplayConnection {
     socket.close();
   }
 
-  synchronized(terminal) {
+  synchronized() {
     const first = this.state !== "connected";
-    this.terminal = terminal;
     this.attempt = 0;
     if (first) {
       this.monitor(this.socket);
@@ -236,8 +234,6 @@ export class GameplayConnection {
     if (this.suspensions.size) return;
     this.halt();
     this.attempt = 0;
-    // The old terminal snapshot cannot classify a new authentication attempt.
-    this.terminal = false;
     this.connect();
   }
 

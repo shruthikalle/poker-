@@ -153,7 +153,7 @@ function receive(frame) {
       save();
     }
     if (expired) state.notice = "An unconfirmed action expired. The current hand is up to date.";
-    const first = link.synchronized(Boolean(incoming.match_result));
+    const first = link.synchronized();
     if (first && state.pending && link.send(state.pending.wire)) watchdog.arm();
     if (!state.pending) finishRecovery();
     draw();

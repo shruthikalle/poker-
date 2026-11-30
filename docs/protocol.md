@@ -501,7 +501,11 @@ authoritative.
 With an authenticated connection the client sends a heartbeat after
 six seconds and allows four seconds for a reply. Connection retries
 back off from 250 ms to 2 seconds and stop after eleven automatic
-attempts per failure sequence. Browser network and page events are
+attempts per failure sequence. The same retry policy applies while
+the browser displays a retained terminal room. A reconnect needs a
+fresh authenticated snapshot before acknowledgment or release is
+enabled. A retirement close ends retries and clears the saved session.
+Browser network and page events are
 hints. They never confer authority or reclaim an explicitly replaced
 seat. Invalid sessions stop retrying and require leaving the old session.
 
