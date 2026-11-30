@@ -4,7 +4,7 @@ import {commandWatchdog, GameplayConnection, reconnectDelay, socketURL} from "..
 import {newAdmission, persist, restore, restoreAdmission} from "../../server/static/js/session.mjs";
 import {
   acceptsSnapshot, acknowledge, actionLabel, decode, offeredMoves, readAck,
-  readPending, readSnapshot, remainingMs, settleSnapshot, terminalCommands, wireCommand,
+  readPending, readSnapshot, remainingMs, settleSnapshot, terminalCommands, wagerPayment, wireCommand,
 } from "../../server/static/js/state.mjs";
 
 function snapshot(changes = {}) {
@@ -20,6 +20,21 @@ function snapshot(changes = {}) {
     ...changes,
   };
 }
+
+test("stack percentage sizing makes a validated variable raise command", () => {
+  const view = snapshot({stacks: {A: 495, B: 490}, wager_limits: {
+    bet: null, raise: {min: 15, max: 494},
+  }});
+  assert.deepEqual(readSnapshot(view, "A"), view);
+  assert.equal(actionLabel("raise", view), "Raise…");
+  assert.equal(wagerPayment(view, "raise", 1), 15);
+  assert.equal(wagerPayment(view, "raise", 10), 50);
+  assert.equal(wagerPayment(view, "raise", 100), 494);
+  const command = wireCommand("raise", view, "raise-1", 50);
+  assert.equal(readPending(JSON.stringify(command)).command.amount, 50);
+  assert.equal(readPending(JSON.stringify({...command, action: "call"})), null);
+  assert.equal(readPending(JSON.stringify({...command, amount: 0})), null);
+});
 
 test("revision pair rejects regression but accepts pause, resume, new hands and clock samples", () => {
   const current = snapshot();

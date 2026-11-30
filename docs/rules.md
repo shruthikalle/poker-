@@ -1,6 +1,6 @@
 # PDF poker rules
 
-Deepthi Morusupalli and Srishruthik Alle approved this ruleset after reconciliation with the comprehensive project specification. The normal application uses it. The [legacy variant](rules-reconciliation.md) remains for historical tests and evidence.
+Deepthi Morusupalli and Srishruthik Alle approved this ruleset after reconciliation with the comprehensive project specification. It remains available as `ruleset="pdf"` for assignment fixtures and evidence. The normal application now uses [stack-percentage wagering](../README.md#table-rules) at the user's request. The [legacy variant](rules-reconciliation.md) remains for historical tests and evidence.
 
 ## Table, deal, and turn order
 
@@ -40,6 +40,6 @@ Known showdown oracle: board `Ah Kh Qh Jc 2d`, A `9h 5h`, B `Ts 3c`; A's flush b
 
 ## Implementation
 
-The normal `poker.server:create_app` factory creates a PDF-rule room. `poker.engine` retains `ruleset="legacy"` for historical tests. The PDF-rule path is exercised by `tests/test_pdf_rules.py` and the two-browser fixture in `evidence/pdf-rules/browser_smoke.py`.
+The normal `poker.server:create_app` factory creates a stack-percentage room. `poker.engine` retains `ruleset="pdf"` and `ruleset="legacy"` for historical tests. The PDF-rule path is exercised by `tests/test_pdf_rules.py` and the two-browser fixture in `evidence/pdf-rules/browser_smoke.py`.
 
 The server owns hand revisions. The engine's `hand_number` is the wire hand ID. The normal app fixes 500 chips and 5/10 blinds. When either seat cannot post its next assigned blind while retaining one chip, the other seat is the match winner. Since total chips remain 1,000 after settlement, both seats cannot simultaneously fail that threshold. The [approval record](../evidence/final-correctness-audit/requirements-verification.md#joint-review) also documents the separately approved interrupted-pot policy.

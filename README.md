@@ -2,9 +2,9 @@
 
 A local two-player Texas Hold'em game using virtual chips. The server owns the deck, rules, clocks, and game state. Each authenticated browser receives only its own private view.
 
-## PDF rules
+## Table rules
 
-The supplied comprehensive project PDF is the project's rules source. The normal application uses the [PDF rule contract](docs/rules.md): 500 chips per player, 5/10 blinds, fixed 10-chip opening bets and raises preflop and on the flop, 20-chip increments on the turn and river, and at most three raises after an opener. It burns one card before each board street. No all-ins or side pots are supported. At showdown an odd split chip goes to the nondealer. The engine rejects a wager if the opponent cannot cover it while retaining a chip.
+The normal application uses stack-percentage betting: 500 chips per player, a selectable 2–20 chip big blind, a 1–100% slider for bets and raises based on your current chips, and at most three raises after an opener. The small blind is half the selected big blind. Minimum bet or raise increments are one big blind preflop and flop, then two big blinds on turn and river. The actual chip payment is shown before confirmation and capped by both players' available chips. All in is available; any unmatched part of a shove is returned before showdown. The [original PDF rule contract](docs/rules.md) remains available as `ruleset="pdf"` for assignment fixtures and historical evidence.
 
 The previous 200-chip configurable variant remains in the engine as `legacy` for historical fixtures and regression tests. It is documented in [legacy rule history](docs/rules-reconciliation.md); it is not the normal application rule set. Existing evidence files describing 195/190 opening stacks document that historical variant.
 
@@ -17,7 +17,7 @@ uv sync --locked --no-dev
 uv run --locked --no-dev uvicorn poker.server:create_app --factory --host 127.0.0.1 --port 8000 --workers 1 --ws websockets-sansio --ws-max-size 4096
 ```
 
-Open http://127.0.0.1:8000/ in two independent browser contexts. The table settings are fixed. Create a room, share its code, and join from the second context. The browser displays server-provided legal actions, current board, pot, stacks, timers, and result. Both players choose **Ready** after a settled hand. Refreshing the same tab can restore its seat during the reconnect grace period.
+Open http://127.0.0.1:8000/ in two independent browser contexts. Choose the big blind, create a room, share its code, and join from the second context. On your turn, choose Fold, Check, Call, or All in directly. Bet and Raise open a slider for a percentage of your current stack; drag it and confirm the displayed chip amount. Cards animate as they are dealt and revealed. At showdown, the winner brightens, the hand category appears, and the best five cards are highlighted. Both players choose **Ready** after a settled hand. Refreshing the same tab can restore its seat during the reconnect grace period.
 
 After a match ends, use **Acknowledge result**. The browser can reconnect during retention and recover your acknowledgment and match history. With both seats acknowledged, either can select **Release completed room** immediately. With one acknowledgment, either seat can release 60 seconds after the match ended. A completed room stays reserved until a player explicitly releases it. After release, the browsers return to the lobby, where players can explicitly create or join a fresh room.
 
@@ -27,10 +27,10 @@ The **Action history** panel shows the current hand's blinds, betting actions, p
 
 ## Architecture
 
-- [Engine](poker/engine.py): immutable state, legal actions, betting, burns, showdown, and payout. `ruleset="pdf"` selects the project rules; `ruleset="legacy"` retains older fixtures.
-- [Room manager](poker/rooms.py): admission, private bearer tokens, room revisions, and first-hand initialization. The normal app creates a PDF-rule room.
+- [Engine](poker/engine.py): immutable state, legal actions, betting, burns, showdown, and payout. `ruleset="stack_percent"` selects variable wagers; `pdf` and `legacy` retain older fixtures.
+- [Room manager](poker/rooms.py): admission, private bearer tokens, room revisions, and first-hand initialization. The normal app creates a stack-percentage room.
 - [Transport](poker/server.py), [coordinator](server/coordinator.py), and [views](server/views.py): authenticated WebSocket commands, deadline reconciliation, personalized snapshots, and replay protection. The [protocol](docs/protocol.md) describes message formats.
-- [Browser](server/static/): two-seat interface with fixed PDF settings in the normal app and server-authoritative action labels.
+- [Browser](server/static/): two-seat interface with a wager slider and server-authoritative legal limits.
 
 The first repository commit is `c29badee2f21e6542c67a176304460b14cea13b6`; the first engine commit is `34aa241`. Srishruthik originally directed the engine and initial lobby work. Deepthi implemented the gameplay coordinator, transport, timing, browser, and extensive verification. The repository history records actual contributions; the PDF's proposed ownership split does not retroactively reassign completed code. Both partners own final integration and explanation.
 
@@ -70,4 +70,4 @@ The [PDF Day 9 simulation](evidence/pdf-rules/day9-notes.md) records 1,000 seede
 
 ## Limits
 
-The app runs one in-memory room per process on trusted loopback. Restarting the process loses the room and sessions. A disconnected hand retains its unawarded pot if the match ends during the interruption; this transport policy is separate from poker-hand settlement. No real money, all-ins, side pots, spectators, or persistent account service are supported.
+The app runs one in-memory room per process on trusted loopback. Restarting the process loses the room and sessions. A disconnected hand retains its unawarded pot if the match ends during the interruption; this transport policy is separate from poker-hand settlement. No real money, side pots, spectators, or persistent account service are supported.

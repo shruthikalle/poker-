@@ -22,8 +22,8 @@
         <div class="hero-cards" aria-hidden="true"><span>A<small>♥</small></span><span>K<small>♠</small></span></div>
         <p class="eyebrow">PRIVATE TABLE · TWO PLAYERS</p>
         <h1 id="title" tabindex="-1">Heads-Up<br>Live Poker</h1>
-        <p class="lede">Play a private game of fixed-limit Texas Hold’em with a friend. Share a room code to get started.</p>
-        <details class="rules"><summary>Table rules</summary><p id="rules-summary">Play with virtual chips. The host chooses a fixed bet unit, and each player starts with 20 units. The small blind is half a unit, and the big blind is one unit. Each street allows two raises after the opener. There are no all-ins or side pots.</p></details>
+        <p class="lede">Play a private game of Texas Hold’em with a friend. Choose bets and raises by the percentage of chips you have.</p>
+        <details class="rules"><summary>Table rules</summary><p id="rules-summary">Two players start with 500 virtual chips. Choose the blinds and size bets and raises by your current stack. You can also go all in.</p></details>
       </div>
       <section id="admission-recovery" class="panel" aria-labelledby="recovery-title" hidden>
         <h2 id="recovery-title">Confirm room admission</h2>
@@ -33,12 +33,12 @@
       <div id="admission-forms" class="admission">
         <form id="create-form" class="panel">
           <h2>Create a room</h2>
-          <label id="bet-unit-label" for="bet-unit">Bet unit</label>
+          <label id="bet-unit-label" for="bet-unit">Big blind</label>
           <select id="bet-unit" name="bet_unit">
             <option>2</option><option>4</option><option>6</option><option>8</option><option selected>10</option>
             <option>12</option><option>14</option><option>16</option><option>18</option><option>20</option>
           </select>
-          <dl class="preview"><div><dt>Starting stack</dt><dd id="preview-stack">200</dd></div><div><dt>Blinds</dt><dd id="preview-blinds">5 / 10</dd></div><div><dt>Bet increment</dt><dd id="preview-increment">10</dd></div></dl>
+          <dl class="preview"><div><dt>Starting stack</dt><dd id="preview-stack">500</dd></div><div><dt>Blinds</dt><dd id="preview-blinds">5 / 10</dd></div><div><dt>Wager sizing</dt><dd id="preview-increment">1–100% of your chips</dd></div></dl>
           <button class="primary" type="submit">Create room</button>
         </form>
         <form id="join-form" class="panel">
@@ -110,7 +110,19 @@
               <button type="button" data-action="call">Call</button>
               <button type="button" data-action="bet">Bet</button>
               <button type="button" data-action="raise">Raise</button>
+              <button type="button" data-action="all_in">All in</button>
               <button type="button" data-action="ready" class="primary">Ready</button>
+            </div>
+            <div id="wager-panel" class="wager-panel" hidden>
+              <div class="wager-heading"><strong id="wager-title">Raise</strong><output id="wager-value" for="wager-slider">10% of your chips</output></div>
+              <label for="wager-slider">Drag to choose a percentage of your current chips</label>
+              <input id="wager-slider" type="range" min="1" max="100" step="1" value="10">
+              <div class="wager-scale"><span>1%</span><span>50%</span><span>100%</span></div>
+              <div id="wager-presets" class="wager-presets" aria-label="Quick wager sizes">
+                <button type="button" data-percent="10">10%</button><button type="button" data-percent="25">25%</button><button type="button" data-percent="50">50%</button><button type="button" data-percent="100">100%</button>
+              </div>
+              <p id="wager-detail" class="wager-detail"></p>
+              <div class="wager-actions"><button type="button" id="wager-cancel">Cancel</button><button type="button" id="wager-confirm" class="primary">Confirm raise</button></div>
             </div>
           </section>
         </aside>

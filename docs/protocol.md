@@ -1,6 +1,6 @@
 # Multiplayer integration contract
 
-The application owns admission, seat credentials, transport, and match coordination. The normal app follows the [PDF rules](rules.md); historical fixtures use the [legacy variant](rules-reconciliation.md). The engine owns
+The application owns admission, seat credentials, transport, and match coordination. The normal app uses stack-percentage wagers; historical fixtures use the [PDF rules](rules.md) or [legacy variant](rules-reconciliation.md). The engine owns
 the authoritative immutable state and transitions for a poker hand. The browser
 renders the server's views and submits requests.
 
@@ -20,7 +20,7 @@ the creator and B to the joiner, then authenticates future commands against
 the separate private token issued to that seat. Creation leaves the hand
 absent. A per-app lock serializes creation, guest allocation, first-hand
 initialization, and authentication reads. B's session and the engine state
-are published together after initialization succeeds. Creation fixes the bet unit before the guest joins. In the normal PDF-rule app, only bet unit 10 is accepted and each stack starts at 500. The other even units are available only to legacy fixtures.
+are published together after initialization succeeds. Creation fixes the bet unit before the guest joins. In the normal app, the host chooses an even big blind from 2 to 20 and each stack starts at 500. PDF fixtures require a big blind of 10.
 
 The engine settles showdown and folds. A paid showdown has
 `phase="showdown"` and a zero pot. At showdown, `winner=None` means a tie.
@@ -28,12 +28,12 @@ A fold sets `phase="finished"`. `match_winner` records a terminal outcome
 when the current rule prevents the next deal. Keep that distinct from the
 hand winner.
 
-`apply_action(state, player, action, *, deck=None)` accepts the optional
+`apply_action(state, player, action, *, deck=None, amount=None)` accepts the optional
 deck only when the second Ready action starts a hand. The engine owns
 `ready_players`, the stack-preserving deal, button rotation, and
 `hand_number`. Outside the active betting phases, `legal_actions` may
 return `ready` even when there is no actor. Engine errors remain plain
-strings. The coordinator uses `apply_action` for betting and Ready.
+strings. The coordinator uses `apply_action` for betting and Ready. In `stack_percent` mode, bet and raise commands include `amount`, the chips paid now. The server advertises `wager_limits.bet` and `wager_limits.raise` as minimum and maximum payments for the acting seat. The browser offers 1–100% of the actor's current stack, rounds to whole chips, applies the street minimum and legal cap, and displays the final payment before sending it. A raise payment includes the amount owed to call. `all_in` pays the current stack; when it cannot be matched, the unmatched chips return to the bettor before the remaining board is dealt. Other actions omit `amount`.
 
 ## Implemented transport
 
@@ -44,7 +44,7 @@ or process exit. Separate factory calls provide isolated state for tests.
 | Request | Success |
 | --- | --- |
 | `GET /health` | 200 with `{"status":"ok"}` |
-| `GET /api/config` | 200 with the active ruleset and PDF table settings, or null legacy settings. |
+| `GET /api/config` | 200 with the active ruleset and 500-chip table settings, or null legacy settings. |
 | `GET /api/admission-context` | 200 with `{"context":"…"}` and `Cache-Control: no-store`. |
 | `POST /api/rooms` with `{"bet_unit":10}` | 201 with A's admission |
 | `POST /api/rooms/join` with `{"room_code":"…"}` | 200 with B's admission |
@@ -159,19 +159,20 @@ status path remains available.
 
 ```json
 {"type":"action","action_id":"c1","hand_id":1,"expected_revision":1,"action":"call"}
+{"type":"action","action_id":"r2","hand_id":1,"expected_revision":2,"action":"raise","amount":30}
 {"type":"ready","action_id":"r1","hand_id":1,"expected_revision":9}
 {"type":"snapshot_request"}
 {"type":"ping"}
 ```
 
-These are four separate frames. An action is `fold`, `check`, `call`,
-`bet`, or `raise`. The engine determines the amount and legality. Ready
+These are separate frames. An action is `fold`, `check`, `call`,
+`bet`, `raise`, or `all_in`. The engine determines legality and validates a bet or raise payment against its current limits. Ready
 uses the same command identity, and its first accepted transition updates
 only one Ready flag. The other seat's accepted Ready deals the next hand.
 `action_id` is 1–64 ASCII letters, digits, underscores, or hyphens.
 `hand_id` is a positive integer and `expected_revision` a nonnegative
 integer, both at most 2^53−1. Booleans, additional fields, including a
-seat or an amount, missing fields, unsupported commands, non-object
+seat, missing fields, an amount on a non-wager action, unsupported commands, non-object
 JSON, invalid JSON, and binary frames are invalid. The application-level
 message limit is 4,096 UTF-8 bytes. Uvicorn can close oversized frames at
 the transport layer before application validation.
@@ -216,6 +217,7 @@ snapshot sets `status: "ready"` and adds:
 | `hand_id`, `phase`, `button`, `actor` | Engine hand number, current phase, dealer, and acting seat or null. |
 | `stacks`, `contributions`, `pot`, `raise_count`, `board` | Public betting values, per-seat chip maps, and revealed board only. |
 | `bet_increment` | In PDF-rule hands, 10 preflop/flop or 20 turn/river for browser action labels. Absent from historical legacy views. |
+| `wager_limits` | In stack-percentage hands, minimum and maximum chip payments for currently legal bet and raise actions; null otherwise. |
 | `ready_seats` | Public per-seat Ready flags for the settled hand. |
 | `own_hole_cards`, `legal_actions`, `can_ready` | The recipient's cards, betting actions, and separate Ready eligibility. |
 | `result`, `match_winner` | Hand result or null, and terminal match winner or null. |
@@ -271,7 +273,7 @@ identifies the hand. Each entry has `seq` (one-based within that hand),
 | --- | --- |
 | `hand_started` | `dealer` |
 | `blind_posted` | `seat`, `blind` (`small` or `big`), `amount`, `pot` after posting |
-| `action` | `seat`, `action` (`check`, `call`, `bet`, `raise`, or `fold`), `amount`, `pot`, `automatic` |
+| `action` | `seat`, `action` (`check`, `call`, `bet`, `raise`, `all_in`, or `fold`), `amount`, `pot`, `automatic` |
 | `board_revealed` | `cards`, containing only the newly revealed community cards |
 | `hand_settled` | `outcome` (`fold` or `showdown`), `winner` (null for a showdown tie), `pot`, `payout_a`, `payout_b` |
 | `match_ended` | `reason` (`engine`, `forfeit`, `both_absent`, or `closed`), `winner` (nullable), `pot` remaining unawarded |

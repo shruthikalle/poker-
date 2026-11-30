@@ -2,7 +2,7 @@ import {admissionContext, admit, AdmissionRejected, commandWatchdog, GameplayCon
 import {newAdmission, persist, restore, restoreAdmission} from "./session.mjs";
 import {
   acceptsSnapshot, acknowledge, offeredMoves, readAck, readPending, readSnapshot,
-  remainingMs, settleSnapshot, terminalCommands, validUnit, wireCommand,
+  remainingMs, settleSnapshot, terminalCommands, validUnit, wagerPayment, wireCommand,
 } from "./state.mjs";
 import {byId, renderTable, renderTimers} from "./render.mjs";
 
@@ -20,6 +20,7 @@ let displayTimer = null;
 let lastReleasePoll = -Infinity;
 let lastTouch = null;
 let tableRules = "legacy";
+let wagerDraft = null;
 const watchdog = commandWatchdog(() => {
   if (recoveryAttempts >= 2) {
     state.notice = "The server still has not confirmed the latest state. Reconnect to check it.";
@@ -62,6 +63,9 @@ function draw() {
   const result = byId("result-title");
   const previousResult = byId("result").hidden ? "" : result.textContent;
   renderTable(state);
+  if (wagerDraft && !offeredMoves(state.snapshot, state.status === "connected", state.pending,
+      state.recovering).includes(wagerDraft.move)) wagerDraft = null;
+  renderWager();
   if (focused?.matches("#actions button") && (focused.disabled || focused.hidden)) {
     byId("action-status").focus({preventScroll: true});
   }
@@ -218,13 +222,32 @@ function requestTerminal(type) {
   draw();
 }
 
-function requestMove(move) {
+function requestMove(move, amount = null) {
   if (!offeredMoves(state.snapshot, state.status === "connected", state.pending, state.recovering).includes(move)) return;
   state.notice = "";
-  state.pending = readPending(JSON.stringify(wireCommand(move, state.snapshot)));
+  state.pending = readPending(JSON.stringify(wireCommand(move, state.snapshot, undefined, amount)));
   save();
   if (link.send(state.pending.wire)) watchdog.arm();
   draw();
+}
+
+function renderWager() {
+  const panel = byId("wager-panel");
+  panel.hidden = !wagerDraft;
+  if (!wagerDraft) return;
+  const {move, percent} = wagerDraft;
+  const amount = wagerPayment(state.snapshot, move, percent);
+  if (amount === null) { wagerDraft = null; panel.hidden = true; return; }
+  const owed = Math.max(state.snapshot.contributions.A, state.snapshot.contributions.B) -
+    state.snapshot.contributions[state.snapshot.seat];
+  byId("wager-title").textContent = move === "bet" ? "Size your bet" : "Size your raise";
+  byId("wager-slider").value = String(percent);
+  byId("wager-value").value = `${percent}% of your chips`;
+  byId("wager-detail").textContent = `Pay ${amount} chips now${owed ? ` (${owed} to call + ${amount - owed} more)` : ""}. Legal range: ${state.snapshot.wager_limits[move].min}–${state.snapshot.wager_limits[move].max} chips.`;
+  byId("wager-confirm").textContent = `${move === "bet" ? "Bet" : "Raise"} ${amount} chips`;
+  for (const button of byId("wager-presets").querySelectorAll("button")) {
+    button.setAttribute("aria-pressed", String(Number(button.dataset.percent) === percent));
+  }
 }
 
 async function submitAdmission(event, kind) {
@@ -313,21 +336,25 @@ byId("bet-unit").addEventListener("change", event => {
   if (tableRules === "pdf") return;
   const unit = Number(event.currentTarget.value);
   if (!validUnit(unit)) return;
-  byId("preview-stack").textContent = String(20 * unit);
+  byId("preview-stack").textContent = String(tableRules === "legacy" ? 20 * unit : 500);
   byId("preview-blinds").textContent = `${unit / 2} / ${unit}`;
-  byId("preview-increment").textContent = String(unit);
+  byId("preview-increment").textContent = tableRules === "legacy" ? String(unit) : "1–100% of your chips";
 });
 fetch("./api/config", {mode: "same-origin"}).then(response => response.json()).then(config => {
-  if (config.ruleset !== "pdf") return;
-  tableRules = "pdf";
+  if (!["pdf", "stack_percent"].includes(config.ruleset)) return;
+  tableRules = config.ruleset;
   const select = byId("bet-unit");
-  select.replaceChildren(new Option("10 (fixed)", "10"));
-  select.disabled = true;
+  if (config.ruleset === "pdf") {
+    select.replaceChildren(new Option("10 (fixed)", "10"));
+    select.disabled = true;
+  }
   byId("bet-unit-label").textContent = "Big blind";
   byId("preview-stack").textContent = "500";
-  byId("preview-blinds").textContent = "5 / 10";
-  byId("preview-increment").textContent = "10 preflop/flop · 20 turn/river";
-  byId("rules-summary").textContent = "Two players start with 500 virtual chips. Blinds are 5/10. Bets and raises use 10 chips preflop and flop, then 20 on turn and river. Up to three raises follow the opening wager. Burn one card before each board street. No all-ins or side pots.";
+  byId("preview-blinds").textContent = `${Number(select.value) / 2} / ${select.value}`;
+  byId("preview-increment").textContent = config.ruleset === "stack_percent" ? "1–100% of your chips" : "10 preflop/flop · 20 turn/river";
+  byId("rules-summary").textContent = config.ruleset === "stack_percent"
+    ? "Two players start with 500 virtual chips. Choose a 2–20 chip big blind. Use the slider to size a bet or raise from 1% to 100% of your current stack, subject to a one-big-blind minimum preflop and flop or two-big-blind minimum on turn and river. Up to three raises follow the opening wager. You can also go all in. Unmatched chips are returned before showdown."
+    : "Two players start with 500 virtual chips. Blinds are 5/10. Bets and raises use 10 chips preflop and flop, then 20 on turn and river. Up to three raises follow the opening wager. Burn one card before each board street. No all-ins or side pots.";
 }).catch(() => {
   state.notice = "Could not load table rules. Reload before creating a room.";
   draw();
@@ -341,7 +368,35 @@ byId("actions").addEventListener("click", event => {
     if (lastTouch?.move === move && now - lastTouch.at < 350) return;
     lastTouch = {move, at: now};
   }
-  requestMove(move);
+  if ((move === "bet" || move === "raise") && state.snapshot?.wager_limits) {
+    wagerDraft = {move, percent: 10};
+    renderWager();
+    byId("wager-slider").focus();
+  } else requestMove(move);
+});
+byId("wager-slider").addEventListener("input", event => {
+  if (!wagerDraft) return;
+  wagerDraft.percent = Number(event.currentTarget.value);
+  renderWager();
+});
+byId("wager-presets").addEventListener("click", event => {
+  const button = event.target.closest("button[data-percent]");
+  if (!button || !wagerDraft) return;
+  wagerDraft.percent = Number(button.dataset.percent);
+  renderWager();
+});
+byId("wager-cancel").addEventListener("click", () => {
+  wagerDraft = null;
+  renderWager();
+  byId("actions").querySelector('[data-action="raise"]:not(:disabled)')?.focus();
+});
+byId("wager-confirm").addEventListener("click", () => {
+  if (!wagerDraft) return;
+  const {move, percent} = wagerDraft;
+  const amount = wagerPayment(state.snapshot, move, percent);
+  if (amount === null) return;
+  wagerDraft = null;
+  requestMove(move, amount);
 });
 byId("copy-code").addEventListener("click", async () => {
   const session = state.session;

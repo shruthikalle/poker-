@@ -87,7 +87,7 @@ class RoomManager:
         deck: tuple[str, ...] | None = None,
         ruleset: Ruleset = "pdf",
     ) -> None:
-        if ruleset not in ("legacy", "pdf"):
+        if ruleset not in ("legacy", "pdf", "stack_percent"):
             raise ValueError("unknown ruleset")
         self._code_factory = code_factory or (lambda: token_urlsafe(9))
         self._token_factory = token_factory

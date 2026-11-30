@@ -426,7 +426,12 @@ class GameCoordinator:
         hand = room.hand
         assert hand is not None
         action = command.action if isinstance(command, ActionCommand) else "ready"
-        result = apply_action(hand, seat, action)
+        result = apply_action(
+            hand,
+            seat,
+            action,
+            amount=command.amount if isinstance(command, ActionCommand) else None,
+        )
         if result.accepted:
             return self._commit_transition(room, result.state, seat, action, now), None
         if hand.match_winner is not None:

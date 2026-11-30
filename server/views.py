@@ -1,6 +1,6 @@
 """Build an explicit JSON view for a single authenticated seat."""
 
-from poker.engine import Player, legal_actions
+from poker.engine import Player, best_five, legal_actions, wager_limits
 from poker.rooms import Room
 
 from .timers import SEATS, Timing
@@ -55,6 +55,12 @@ def player_view(
                 "A": list(hand.hole_cards[0]),
                 "B": list(hand.hole_cards[1]),
             }
+            if hand.ruleset == "stack_percent":
+                result["best_hands"] = {
+                    player: {"category": category, "cards": list(cards)}
+                    for player in ("A", "B")
+                    for category, cards in (best_five(hand, player),)
+                }
     elif hand.phase == "finished":
         result = {"kind": "fold_win", "winner": hand.winner}
 
@@ -79,6 +85,14 @@ def player_view(
     )
     if hand.ruleset == "pdf":
         view["bet_increment"] = 20 if hand.phase in ("turn", "river") else 10
+    elif hand.ruleset == "stack_percent":
+        view["wager_limits"] = {
+            action: {"min": bounds[0], "max": bounds[1]} if bounds else None
+            for action in ("bet", "raise")
+            for bounds in (
+                wager_limits(hand, seat, action) if action in actions else None,
+            )
+        }
     return view
 
 

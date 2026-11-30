@@ -192,8 +192,8 @@ class PDFRulesTests(unittest.TestCase):
 
 
 class PDFIntegrationTests(unittest.TestCase):
-    def test_default_app_rejects_non_pdf_table_settings(self):
-        with TestClient(create_app()) as client:
+    def test_explicit_pdf_app_rejects_non_pdf_table_settings(self):
+        with TestClient(create_app(RoomManager(ruleset="pdf"))) as client:
             self.assertEqual(client.get("/api/config").json()["ruleset"], "pdf")
             self.assertEqual(
                 client.post("/api/rooms", json={"bet_unit": 12}).status_code, 422

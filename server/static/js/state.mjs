@@ -1,6 +1,7 @@
 const seats = ["A", "B"];
-export const moves = ["fold", "check", "call", "bet", "raise"];
+export const moves = ["fold", "check", "call", "bet", "raise", "all_in"];
 const phases = ["preflop", "flop", "turn", "river", "showdown", "finished"];
+const handCategories = ["Royal Flush", "Straight Flush", "Four of a Kind", "Full House", "Flush", "Straight", "Three of a Kind", "Two Pair", "Pair", "High Card"];
 const historyStreets = phases.slice(0, 4);
 const historyFields = {
   hand_started: ["dealer"],
@@ -146,10 +147,22 @@ export function readSnapshot(frame, seat) {
       !validResult(frame.result) || !seatOrNull(frame.match_winner)) return null;
   if (frame.bet_increment !== undefined &&
       frame.bet_increment !== (frame.phase === "turn" || frame.phase === "river" ? 20 : 10)) return null;
+  if (frame.wager_limits !== undefined && (!record(frame.wager_limits) ||
+      !["bet", "raise"].every(move => {
+        const bounds = frame.wager_limits[move];
+        return bounds === null || record(bounds) && positive(bounds.min) &&
+          count(bounds.max) && bounds.max >= bounds.min && frame.legal_actions.includes(move);
+      }))) return null;
   if (frame.result && Object.hasOwn(frame.result, "showdown_hole_cards") &&
       (frame.phase !== "showdown" || frame.pot !== 0 || frame.result.kind === "fold_win" ||
        (terminal && terminal.reason !== "engine") ||
        !pair(frame.result.showdown_hole_cards, value => cards(value, 2)))) return null;
+  if (frame.result && Object.hasOwn(frame.result, "best_hands") &&
+      (!frame.result.showdown_hole_cards || !pair(frame.result.best_hands, value =>
+        record(value) && handCategories.includes(value.category) && cards(value.cards, 5) &&
+        new Set(value.cards).size === 5) ||
+       !seats.every(seat => frame.result.best_hands[seat].cards.every(card =>
+         [...frame.board, ...frame.result.showdown_hole_cards[seat]].includes(card))))) return null;
   if (frame.action_history !== undefined && !validHistory(frame.action_history, frame)) return null;
   if (!validArchive(frame)) return null;
   return frame;
@@ -185,7 +198,7 @@ export function decode(text) {
   }
 }
 
-export function wireCommand(move, snapshot, id = globalThis.crypto.randomUUID()) {
+export function wireCommand(move, snapshot, id = globalThis.crypto.randomUUID(), amount = null) {
   const command = {
     type: move === "ready" ? "ready" : "action",
     action_id: id,
@@ -193,6 +206,7 @@ export function wireCommand(move, snapshot, id = globalThis.crypto.randomUUID())
     expected_revision: snapshot.revision,
   };
   if (move !== "ready") command.action = move;
+  if (amount !== null) command.amount = amount;
   return command;
 }
 
@@ -201,7 +215,9 @@ export function readPending(wire) {
   if (!command || !positive(command.hand_id) || !count(command.expected_revision) ||
       typeof command.action_id !== "string" || !idPattern.test(command.action_id)) return null;
   if (command.type === "ready" && Object.keys(command).length === 4 ||
-      command.type === "action" && Object.keys(command).length === 5 && moves.includes(command.action)) {
+      command.type === "action" && moves.includes(command.action) &&
+        (Object.keys(command).length === 5 && command.amount === undefined ||
+         Object.keys(command).length === 6 && ["bet", "raise"].includes(command.action) && positive(command.amount))) {
     return {command, wire, acceptedRevision: null};
   }
   return null;
@@ -243,13 +259,22 @@ export function remainingMs(sample, sampledAt, now, running = true) {
 }
 
 export function actionLabel(move, snapshot) {
-  const label = move[0].toUpperCase() + move.slice(1);
+  const label = move === "all_in" ? "All in" : move[0].toUpperCase() + move.slice(1);
   if (!snapshot?.contributions || !snapshot.legal_actions.includes(move)) return label;
+  if (move === "all_in") return `All in · ${snapshot.stacks[snapshot.seat]}`;
   const owed = Math.max(snapshot.contributions.A, snapshot.contributions.B) -
     snapshot.contributions[snapshot.seat];
   if (move === "call") return `Call · ${owed}`;
+  if (snapshot.wager_limits && (move === "bet" || move === "raise")) return `${label}…`;
   const increment = snapshot.bet_increment ?? snapshot.bet_unit;
   if (move === "bet") return `Bet · ${increment}`;
   if (move === "raise") return `Raise · ${owed + increment}`;
   return label;
+}
+
+export function wagerPayment(snapshot, move, percent) {
+  const bounds = snapshot?.wager_limits?.[move];
+  if (!bounds || !Number.isSafeInteger(percent) || percent < 1 || percent > 100) return null;
+  const selected = Math.round(snapshot.stacks[snapshot.seat] * percent / 100);
+  return Math.max(bounds.min, Math.min(bounds.max, selected));
 }

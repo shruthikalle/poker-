@@ -7,6 +7,7 @@ deduplicate action IDs, and create player-specific views of this server state.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from itertools import combinations
 from random import SystemRandom
 from typing import Literal
 
@@ -14,8 +15,8 @@ from treys import Card, Evaluator
 
 Player = Literal["A", "B"]
 Phase = Literal["preflop", "flop", "turn", "river", "showdown", "finished"]
-Action = Literal["fold", "check", "call", "bet", "raise", "ready"]
-Ruleset = Literal["legacy", "pdf"]
+Action = Literal["fold", "check", "call", "bet", "raise", "all_in", "ready"]
+Ruleset = Literal["legacy", "pdf", "stack_percent"]
 
 _RANKS = "23456789TJQKA"
 _SUITS = "cdhs"
@@ -108,7 +109,7 @@ def new_game(
         raise ValueError("bet unit must be an even integer from 2 to 20")
     if bet_unit < 2 or bet_unit > 20 or bet_unit % 2:
         raise ValueError("bet unit must be an even integer from 2 to 20")
-    if ruleset not in ("legacy", "pdf"):
+    if ruleset not in ("legacy", "pdf", "stack_percent"):
         raise ValueError("unknown ruleset")
     if ruleset == "pdf" and bet_unit != 10:
         raise ValueError("PDF rules require a fixed 10-chip big blind")
@@ -116,7 +117,7 @@ def new_game(
 
     # Deal alternating cards, starting with the button.
     hole_cards = _deal_hole_cards(deck, "A")
-    chips = 500 if ruleset == "pdf" else 20 * bet_unit
+    chips = 500 if ruleset != "legacy" else 20 * bet_unit
     return GameState(
         bet_unit=bet_unit,
         button="A",
@@ -133,8 +134,8 @@ def new_game(
 
 
 def _increment(state: GameState) -> int:
-    if state.ruleset == "pdf" and state.phase in ("turn", "river"):
-        return 20
+    if state.ruleset != "legacy" and state.phase in ("turn", "river"):
+        return 2 * state.bet_unit
     return state.bet_unit
 
 
@@ -142,7 +143,7 @@ def _can_raise_or_bet(state: GameState, player: Player, payment: int) -> bool:
     own = _index(player)
     if state.stacks[own] <= payment:
         return False
-    if state.ruleset != "pdf":
+    if state.ruleset == "legacy":
         return True
     target = state.contributions[own] + payment
     opponent = _index(_other(player))
@@ -165,22 +166,51 @@ def legal_actions(state: GameState, player: Player) -> frozenset[Action]:
     owed = max(state.contributions) - state.contributions[own]
     stack = state.stacks[own]
     actions: set[Action] = {"fold"}
+    if (
+        state.ruleset == "stack_percent"
+        and stack > 0
+        and (state.stacks[_index(_other(player))] > 0 or 0 < stack <= owed)
+    ):
+        actions.add("all_in")
     if owed:
-        if stack > owed:
+        if stack > owed or (state.ruleset == "stack_percent" and stack >= owed):
             actions.add("call")
         if state.raise_count < (
-            3 if state.ruleset == "pdf" else 2
+            3 if state.ruleset != "legacy" else 2
         ) and _can_raise_or_bet(state, player, owed + _increment(state)):
             actions.add("raise")
     else:
         actions.add("check")
         if _can_raise_or_bet(state, player, _increment(state)):
             if state.big_blind_option and state.phase == "preflop":
-                if state.raise_count < (3 if state.ruleset == "pdf" else 2):
+                if state.raise_count < (3 if state.ruleset != "legacy" else 2):
                     actions.add("raise")
             elif max(state.contributions) == 0:
                 actions.add("bet")
     return frozenset(actions)
+
+
+def wager_limits(
+    state: GameState, player: Player, action: str
+) -> tuple[int, int] | None:
+    """Minimum and maximum chips payable now for a variable bet or raise."""
+
+    if state.ruleset != "stack_percent" or action not in legal_actions(state, player):
+        return None
+    if action not in ("bet", "raise"):
+        return None
+    own = _index(player)
+    opponent = _index(_other(player))
+    owed = max(state.contributions) - state.contributions[own]
+    minimum = owed + _increment(state)
+    maximum = min(
+        state.stacks[own] - 1,
+        state.stacks[opponent]
+        - 1
+        + state.contributions[opponent]
+        - state.contributions[own],
+    )
+    return (minimum, maximum) if maximum >= minimum else None
 
 
 def _pay(state: GameState, player: Player, amount: int) -> GameState:
@@ -196,10 +226,10 @@ def _pay(state: GameState, player: Player, amount: int) -> GameState:
 
 
 def _match_winner(state: GameState, stacks: tuple[int, int]) -> Player | None:
-    if state.ruleset == "pdf":
+    if state.ruleset != "legacy":
         next_button = _other(state.button)
-        required_a = 5 if next_button == "A" else 10
-        required_b = 5 if next_button == "B" else 10
+        required_a = state.bet_unit // 2 if next_button == "A" else state.bet_unit
+        required_b = state.bet_unit // 2 if next_button == "B" else state.bet_unit
     else:
         required_a = required_b = state.bet_unit
     if stacks[0] <= required_a:
@@ -253,9 +283,35 @@ def _showdown(state: GameState) -> GameState:
         winner = None
         stacks[0] += state.pot // 2
         stacks[1] += state.pot // 2
-        odd_chip_seat = _other(state.button) if state.ruleset == "pdf" else state.button
+        odd_chip_seat = (
+            _other(state.button) if state.ruleset != "legacy" else state.button
+        )
         stacks[_index(odd_chip_seat)] += state.pot % 2
     return _finish_hand(state, (stacks[0], stacks[1]), "showdown", winner)
+
+
+def best_five(state: GameState, player: Player) -> tuple[str, tuple[str, ...]]:
+    """Explain a settled showdown with its actual highest-ranked five cards."""
+
+    if state.phase != "showdown" or len(state.board) != 5:
+        raise ValueError("best five requires a completed showdown")
+    evaluator = Evaluator()
+    cards = state.hole_cards[_index(player)] + state.board
+    best: tuple[int, int, tuple[str, ...]] | None = None
+    for hand in combinations(cards, 5):
+        score = evaluator.evaluate(
+            [Card.new(card) for card in hand[:2]],
+            [Card.new(card) for card in hand[2:]],
+        )
+        candidate = (
+            score,
+            sum(card in state.hole_cards[_index(player)] for card in hand),
+            hand,
+        )
+        if best is None or candidate < best:
+            best = candidate
+    assert best is not None
+    return evaluator.class_to_string(evaluator.get_rank_class(best[0])), best[2]
 
 
 def _start_next_hand(state: GameState, deck: tuple[str, ...]) -> GameState:
@@ -295,7 +351,7 @@ def _advance_round(state: GameState) -> GameState:
     if phase == "showdown":
         return _showdown(state)
     count = 3 if phase == "flop" else 1
-    burn = 1 if state.ruleset == "pdf" else 0
+    burn = 1 if state.ruleset != "legacy" else 0
     return replace(
         state,
         phase=phase,
@@ -310,12 +366,37 @@ def _advance_round(state: GameState) -> GameState:
     )
 
 
+def _runout(state: GameState) -> GameState:
+    """Reveal all remaining streets once betting has no possible response."""
+
+    while state.phase not in ("showdown", "finished"):
+        state = _advance_round(state)
+    return state
+
+
+def _refund_uncalled(state: GameState) -> GameState:
+    """Return the unmatched part of a heads-up all-in before showdown."""
+
+    a, b = state.contributions
+    if a == b:
+        return state
+    seat: Player = "A" if a > b else "B"
+    refund = abs(a - b)
+    return replace(
+        state,
+        stacks=_set_pair(state.stacks, seat, state.stacks[_index(seat)] + refund),
+        contributions=(min(a, b), min(a, b)),
+        pot=state.pot - refund,
+    )
+
+
 def apply_action(
     state: GameState,
     player: Player,
     action: str,
     *,
     deck: tuple[str, ...] | None = None,
+    amount: int | None = None,
 ) -> ActionResult:
     """Apply one move, leaving the original state untouched on success or failure.
 
@@ -328,6 +409,16 @@ def apply_action(
         return ActionResult(False, state, "illegal action or wrong turn")
     if deck is not None and action != "ready":
         return ActionResult(False, state, "deck is only used for the next hand")
+    if amount is not None:
+        limits = wager_limits(state, player, action)
+        if (
+            type(amount) is not int
+            or limits is None
+            or not limits[0] <= amount <= limits[1]
+        ):
+            return ActionResult(False, state, "invalid wager amount")
+    elif state.ruleset == "stack_percent" and action in ("bet", "raise"):
+        return ActionResult(False, state, "wager amount required")
 
     if action == "ready":
         ready = list(state.ready_players)
@@ -357,10 +448,30 @@ def apply_action(
             ),
         )
 
+    if action == "all_in":
+        paid = _pay(state, player, state.stacks[_index(player)])
+        if (
+            paid.contributions[_index(player)]
+            <= paid.contributions[_index(_other(player))]
+        ):
+            return ActionResult(True, _runout(_refund_uncalled(paid)))
+        return ActionResult(
+            True,
+            replace(
+                paid,
+                actor=_other(player),
+                raise_count=state.raise_count + 1,
+                checks_in_row=0,
+                big_blind_option=False,
+            ),
+        )
+
     own = _index(player)
     owed = max(state.contributions) - state.contributions[own]
     if action == "call":
         paid = _pay(state, player, owed)
+        if state.ruleset == "stack_percent" and 0 in paid.stacks:
+            return ActionResult(True, _runout(_refund_uncalled(paid)))
         if state.big_blind_option:
             return ActionResult(True, replace(paid, actor=_other(player)))
         return ActionResult(True, _advance_round(paid))
@@ -369,13 +480,15 @@ def apply_action(
             return ActionResult(True, _advance_round(state))
         return ActionResult(True, replace(state, actor=_other(player), checks_in_row=1))
     if action == "bet":
-        paid = _pay(state, player, _increment(state))
+        paid = _pay(state, player, amount if amount is not None else _increment(state))
         return ActionResult(
             True,
             replace(paid, actor=_other(player), checks_in_row=0),
         )
     # The remaining legal action is raise.
-    paid = _pay(state, player, owed + _increment(state))
+    paid = _pay(
+        state, player, amount if amount is not None else owed + _increment(state)
+    )
     return ActionResult(
         True,
         replace(

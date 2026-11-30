@@ -84,6 +84,8 @@ def transition_events(
         # Call can settle immediately. The prior street balances give the
         # exact payment even when contributions and pot are reset.
         amount = max(before.contributions) - before.contributions[index]
+    elif action == "all_in":
+        amount = before.stacks[index]
     elif action in ("bet", "raise"):
         # These actions leave a response pending, so no payout is mixed in.
         amount = before.stacks[index] - after.stacks[index]
@@ -100,15 +102,11 @@ def transition_events(
             automatic=automatic,
         )
     ]
-    if len(after.board) > len(before.board):
-        events.append(
-            _event(
-                "board_revealed",
-                revision,
-                after.phase,
-                cards=after.board[len(before.board) :],
+    for street, start, end in (("flop", 0, 3), ("turn", 3, 4), ("river", 4, 5)):
+        if len(before.board) < end <= len(after.board):
+            events.append(
+                _event("board_revealed", revision, street, cards=after.board[start:end])
             )
-        )
     if after.phase in ("finished", "showdown"):
         payouts = [new - old for old, new in zip(before.stacks, after.stacks)]
         payouts[index] += amount
@@ -116,7 +114,7 @@ def transition_events(
             _event(
                 "hand_settled",
                 revision,
-                before.phase,
+                "river" if after.phase == "showdown" else before.phase,
                 outcome="showdown" if after.phase == "showdown" else "fold",
                 winner=after.winner,
                 pot=pot,

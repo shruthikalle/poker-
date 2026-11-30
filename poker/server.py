@@ -253,7 +253,7 @@ def create_app(
     turn_duration: int = TURN_DURATION,
     grace_duration: int = DISCONNECT_GRACE,
 ) -> FastAPI:
-    manager = RoomManager(ruleset="pdf") if rooms is None else rooms
+    manager = RoomManager(ruleset="stack_percent") if rooms is None else rooms
     sessions = SessionStore(manager=manager)
     coordinator = GameCoordinator(
         manager,
@@ -302,7 +302,7 @@ def create_app(
         return {
             "ruleset": manager.ruleset,
             "bet_unit": 10 if manager.ruleset == "pdf" else None,
-            "starting_stack": 500 if manager.ruleset == "pdf" else None,
+            "starting_stack": 500 if manager.ruleset != "legacy" else None,
             "small_blind": 5 if manager.ruleset == "pdf" else None,
             "big_blind": 10 if manager.ruleset == "pdf" else None,
             "turn_river_increment": 20 if manager.ruleset == "pdf" else None,
