@@ -107,10 +107,44 @@ def run(port):
             private(terminal, restored)
             private(restored, terminal)
             send(a, type="acknowledge_result")
-            send(returning, type="acknowledge_result")
-            receive(a, lambda frame: frame.get("room_release", {}).get("eligible"))
-            send(a, type="release_room")
-            for socket in (a, returning):
+            retained = receive(
+                a,
+                lambda frame: (
+                    frame.get("room_release", {}).get("acknowledged", {}).get("A")
+                ),
+            )
+            assert not retained["room_release"]["eligible"]
+            a.close()
+        with (
+            connect(endpoint, proxy=None, open_timeout=3) as recovered_a,
+            connect(endpoint, proxy=None, open_timeout=3) as recovered_b,
+        ):
+            for socket, admission in ((recovered_a, host), (recovered_b, guest)):
+                authenticate(socket, admission)
+                recovered = snapshot(socket, 11, "complete")
+                for field in (
+                    "revision",
+                    "lifecycle_revision",
+                    "match_result",
+                    "result",
+                    "pot",
+                    "stacks",
+                    "action_history",
+                    "completed_hands",
+                    "match_statistics",
+                ):
+                    assert recovered[field] == retained[field], field
+                assert recovered["room_release"]["acknowledged"] == {
+                    "A": True,
+                    "B": False,
+                }
+                assert not recovered["room_release"]["eligible"]
+            send(recovered_b, type="acknowledge_result")
+            receive(
+                recovered_a, lambda frame: frame.get("room_release", {}).get("eligible")
+            )
+            send(recovered_a, type="release_room")
+            for socket in (recovered_a, recovered_b):
                 try:
                     while True:
                         socket.recv(timeout=5)
@@ -129,8 +163,24 @@ def run(port):
         )
         assert fresh.status_code == 201
         assert fresh.json()["session_token"] != host["session_token"]
-        with connect(endpoint, proxy=None, open_timeout=3) as new_socket:
+        fresh_guest = client.post(
+            "/api/rooms/join",
+            json={"room_code": fresh.json()["room_code"]},
+            headers={"Admission-Context": fresh_context},
+        )
+        assert fresh_guest.status_code == 200
+        assert fresh_guest.json()["session_token"] != guest["session_token"]
+        with (
+            connect(endpoint, proxy=None, open_timeout=3) as new_socket,
+            connect(endpoint, proxy=None, open_timeout=3) as new_peer,
+        ):
             authenticate(new_socket, fresh.json())
+            authenticate(new_peer, fresh_guest.json())
+            for socket in (new_socket, new_peer):
+                opening = snapshot(socket, 1)
+                assert opening["stacks"] == {"A": 495, "B": 490}
+                assert opening["completed_hands"] == []
+                assert opening["match_statistics"]["completed"] == 0
             message = '{"type":"ping"}'
             new_socket.send(message.ljust(4096))
             assert receive(new_socket, lambda frame: frame["type"] == "pong") == {
@@ -144,7 +194,9 @@ def run(port):
             else:
                 raise AssertionError("expected transport close at 4097 bytes")
     print(
-        "Installed wire: wrong turn unchanged; flush wins 20; stacks 510/490; hand 2 archive recovered; release, retired context rejection, fresh admission"
+        "Installed wire: wrong turn unchanged; flush wins 20; stacks 510/490;"
+        " both terminal seats recovered with history and acknowledgment;"
+        " explicit release, retired context rejected, new room and empty archive"
     )
     print(
         "Installed wire size boundary: 4096-byte ping accepted, 4097 bytes closed with 1009"

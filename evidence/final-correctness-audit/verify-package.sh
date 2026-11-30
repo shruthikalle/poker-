@@ -38,6 +38,10 @@ run_app() {
 printf '%s\n' '$ uv run --locked --no-dev uvicorn poker.server:create_app --factory --host 127.0.0.1 --port 8000 --workers 1 --ws websockets-sansio --ws-max-size 4096'
 audit_check=("$audit_root/browser-venv/bin/python" "$audit_root/checkout/evidence/final-correctness-audit/browser_audit.py" --case installed)
 run_app uv run --offline --locked --no-dev uvicorn poker.server:create_app --factory --host 127.0.0.1 --port 8000 --workers 1 --ws websockets-sansio --ws-max-size 4096
+if test -f "$audit_root/checkout/evidence/pdf-rules/browser_smoke.py"; then
+  printf '\n%s\n' '$ <browser venv>/bin/python evidence/pdf-rules/browser_smoke.py'
+  "$audit_root/browser-venv/bin/python" "$audit_root/checkout/evidence/pdf-rules/browser_smoke.py"
+fi
 printf '\n%s\n' '$ uv build --offline --wheel'
 uv build --offline --wheel --out-dir "$audit_root/dist"
 uv run --offline --locked --no-dev python - "$audit_root"/dist/*.whl <<'PY'
