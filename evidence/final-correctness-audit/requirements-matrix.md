@@ -1,4 +1,8 @@
-# Requirements and verification
+# Historical requirements and verification
+
+This matrix verifies the configurable legacy fixtures. The
+[current requirements audit](requirements-verification.md) covers both variants
+and the current application default.
 
 The G, R, T, and C identifiers come from the implemented contract in
 [known-answer cases](../../docs/verification.md). The [protocol](../../docs/protocol.md) defines

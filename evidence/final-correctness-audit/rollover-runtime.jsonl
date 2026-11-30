@@ -1,0 +1,355 @@
+{"side": "harness", "ns": 1810784255291, "event": "server_spawned"}
+{"side": "server", "ns": 1810940925250, "event": "lifespan_start"}
+{"side": "harness", "ns": 1810968205791, "event": "server_ready"}
+{"side": "browser", "ns": 1811026723458, "event": "visibility", "seat": "A", "page": 1, "value": "hidden", "ms": 49, "visible": "hidden"}
+{"side": "browser", "ns": 1811052767916, "event": "visibility", "seat": "B", "page": 1, "value": "hidden", "ms": 52.89999999990687, "visible": "hidden"}
+{"side": "harness", "ns": 1811074512208, "event": "match_started", "room": 0}
+{"side": "browser", "ns": 1811151937875, "event": "socket_created", "seat": "A", "page": 1, "value": 1, "ms": 129.69999999995343, "visible": "visible"}
+{"side": "browser", "ns": 1811153724875, "event": "connection_state", "seat": "A", "page": 1, "value": "Connecting", "ms": 131.60000000009313, "visible": "visible"}
+{"side": "server", "ns": 1811154011250, "event": "timing", "room": 0, "revision": 0, "deadline": null, "terminal": null, "acknowledgments": 0}
+{"side": "browser", "ns": 1811154108125, "event": "send", "seat": "A", "page": 1, "value": "auth", "ms": 131.9000000001397, "visible": "visible"}
+{"side": "server", "ns": 1811154161208, "event": "authentication", "socket": 1, "room": 0, "seat": "A"}
+{"side": "browser", "ns": 1811154256375, "event": "app_auth", "seat": "A", "page": 1, "value": 1, "ms": 131.9000000001397, "visible": "visible"}
+{"side": "server", "ns": 1811154325750, "event": "writer_start", "socket": 1, "room": 0, "pending_outbound": 1, "closing": false}
+{"side": "browser", "ns": 1811154466416, "event": "connection_state", "seat": "A", "page": 1, "value": "Authenticating", "ms": 131.9000000001397, "visible": "visible"}
+{"side": "browser", "ns": 1811155540875, "event": "connection_state", "seat": "A", "page": 1, "value": "Connected", "ms": 133.4000000001397, "visible": "visible"}
+{"side": "browser", "ns": 1811290511833, "event": "socket_created", "seat": "B", "page": 1, "value": 1, "ms": 240.30000000004657, "visible": "visible"}
+{"side": "browser", "ns": 1811292257416, "event": "connection_state", "seat": "B", "page": 1, "value": "Connecting", "ms": 242, "visible": "visible"}
+{"side": "server", "ns": 1811292305250, "event": "timing", "room": 0, "revision": 1, "deadline": 1841292242500, "terminal": null, "acknowledgments": 0}
+{"side": "server", "ns": 1811292418333, "event": "authentication", "socket": 2, "room": 0, "seat": "B"}
+{"side": "browser", "ns": 1811292517458, "event": "send", "seat": "B", "page": 1, "value": "auth", "ms": 242.19999999995343, "visible": "visible"}
+{"side": "browser", "ns": 1811292664791, "event": "app_auth", "seat": "B", "page": 1, "value": 1, "ms": 242.30000000004657, "visible": "visible"}
+{"side": "server", "ns": 1811292907041, "event": "writer_start", "socket": 2, "room": 0, "pending_outbound": 1, "closing": false}
+{"side": "browser", "ns": 1811292932625, "event": "connection_state", "seat": "B", "page": 1, "value": "Authenticating", "ms": 242.30000000004657, "visible": "visible"}
+{"side": "browser", "ns": 1811294641583, "event": "connection_state", "seat": "B", "page": 1, "value": "Connected", "ms": 244.5, "visible": "visible"}
+{"side": "server", "ns": 1811369270125, "event": "transport_disconnect", "socket": 2, "code": 1005}
+{"side": "browser", "ns": 1811369422541, "event": "connection_state", "seat": "B", "page": 1, "value": "Offline", "ms": 319.19999999995343, "visible": "visible"}
+{"side": "server", "ns": 1811369669416, "event": "transport_lost", "error": null, "socket": 2, "pending_inbound": 0, "writable": true}
+{"side": "server", "ns": 1811369799750, "event": "writer_exit", "socket": 2, "room": 0, "pending_outbound": 0, "closing": false}
+{"side": "browser", "ns": 1811369876541, "event": "visibility", "seat": "B", "page": 1, "value": "hidden", "ms": 319.19999999995343, "visible": "hidden"}
+{"side": "server", "ns": 1811369980458, "event": "timing", "room": 0, "revision": 1, "deadline": 1812369932458, "terminal": null, "acknowledgments": 0}
+{"side": "server", "ns": 1812371739875, "event": "timing", "room": 0, "revision": 1, "deadline": null, "terminal": 1812371217291, "acknowledgments": 0}
+{"side": "browser", "ns": 1812377652291, "event": "release_enabled", "seat": "A", "page": 1, "value": false, "ms": 1353.9000000001397, "visible": "visible"}
+{"side": "browser", "ns": 1813251479833, "event": "visibility", "seat": "B", "page": 1, "value": "hidden", "ms": 1882.5, "visible": "hidden"}
+{"side": "browser", "ns": 1813255502416, "event": "socket_created", "seat": "B", "page": 1, "value": 1, "ms": 5.5, "visible": "visible"}
+{"side": "server", "ns": 1813257063666, "event": "authentication", "socket": 3, "room": 0, "seat": "B"}
+{"side": "server", "ns": 1813257257416, "event": "writer_start", "socket": 3, "room": 0, "pending_outbound": 1, "closing": false}
+{"side": "browser", "ns": 1813257923583, "event": "send", "seat": "B", "page": 1, "value": "auth", "ms": 7.2000000001862645, "visible": "visible"}
+{"side": "browser", "ns": 1813258198166, "event": "app_auth", "seat": "B", "page": 1, "value": 1, "ms": 7.2000000001862645, "visible": "visible"}
+{"side": "browser", "ns": 1813258456833, "event": "connection_state", "seat": "B", "page": 1, "value": "Authenticating", "ms": 7.300000000046566, "visible": "visible"}
+{"side": "browser", "ns": 1813259694333, "event": "connection_state", "seat": "B", "page": 1, "value": "Connected", "ms": 8.700000000186265, "visible": "visible"}
+{"side": "browser", "ns": 1813259882083, "event": "release_enabled", "seat": "B", "page": 1, "value": false, "ms": 8.800000000046566, "visible": "visible"}
+{"side": "server", "ns": 1813296807125, "event": "timing", "room": 0, "revision": 1, "deadline": null, "terminal": 1812371217291, "acknowledgments": 1}
+{"side": "browser", "ns": 1813296827500, "event": "app_acknowledge_result", "seat": "B", "page": 1, "value": 1, "ms": 46.9000000001397, "visible": "visible"}
+{"side": "server", "ns": 1813296912208, "event": "acknowledge", "room": 0, "seat": "B", "retired": false}
+{"side": "browser", "ns": 1813297195625, "event": "release_enabled", "seat": "B", "page": 1, "value": false, "ms": 47.300000000046566, "visible": "visible"}
+{"side": "browser", "ns": 1813298296291, "event": "release_enabled", "seat": "A", "page": 1, "value": false, "ms": 2275.9000000001397, "visible": "visible"}
+{"side": "browser", "ns": 1813312871333, "event": "release_enabled", "seat": "B", "page": 1, "value": false, "ms": 62.800000000046566, "visible": "visible"}
+{"side": "browser", "ns": 1813327529750, "event": "visibility", "seat": "A", "page": 2, "value": "hidden", "ms": 25.800000000046566, "visible": "hidden"}
+{"side": "browser", "ns": 1813355826125, "event": "visibility", "seat": "A", "page": 2, "value": "hidden", "ms": 29.4000000001397, "visible": "hidden"}
+{"side": "browser", "ns": 1813358914083, "event": "socket_created", "seat": "A", "page": 2, "value": 1, "ms": 5.599999999860302, "visible": "visible"}
+{"side": "server", "ns": 1813361467791, "event": "close_requested", "socket": 1, "room": 0, "code": 4000}
+{"side": "server", "ns": 1813361593333, "event": "authentication", "socket": 4, "room": 0, "seat": "A"}
+{"side": "server", "ns": 1813361746958, "event": "writer_start", "socket": 4, "room": 0, "pending_outbound": 1, "closing": false}
+{"side": "server", "ns": 1813361986208, "event": "writer_exit", "socket": 1, "room": 0, "pending_outbound": 0, "closing": true}
+{"side": "server", "ns": 1813362142333, "event": "close_write_attempt", "socket": 1, "code": 4000}
+{"side": "server", "ns": 1813362238416, "event": "close_write_returned", "socket": 1, "code": 4000}
+{"side": "browser", "ns": 1813362333333, "event": "send", "seat": "A", "page": 2, "value": "auth", "ms": 8.199999999953434, "visible": "visible"}
+{"side": "server", "ns": 1813362469125, "event": "transport_lost", "error": null, "socket": 1, "pending_inbound": 1, "writable": true}
+{"side": "browser", "ns": 1813362636208, "event": "app_auth", "seat": "A", "page": 2, "value": 1, "ms": 8.300000000046566, "visible": "visible"}
+{"side": "browser", "ns": 1813363008500, "event": "connection_state", "seat": "A", "page": 2, "value": "Authenticating", "ms": 8.300000000046566, "visible": "visible"}
+{"side": "browser", "ns": 1813364179000, "event": "close_callback", "seat": "A", "page": 1, "value": 4000, "ms": 2341.100000000093, "visible": "visible"}
+{"side": "browser", "ns": 1813364562458, "event": "socket_closed", "seat": "A", "page": 1, "value": {"alias": 1, "code": 4000}, "ms": 2341.1999999999534, "visible": "visible"}
+{"side": "browser", "ns": 1813364699166, "event": "connection_state", "seat": "A", "page": 1, "value": "Session replaced", "ms": 2341.3000000000466, "visible": "visible"}
+{"side": "browser", "ns": 1813364863250, "event": "release_enabled", "seat": "A", "page": 1, "value": false, "ms": 2341.3000000000466, "visible": "visible"}
+{"side": "browser", "ns": 1813365106041, "event": "connection_state", "seat": "A", "page": 2, "value": "Connected", "ms": 11, "visible": "visible"}
+{"side": "browser", "ns": 1813365291625, "event": "release_enabled", "seat": "A", "page": 2, "value": false, "ms": 11, "visible": "visible"}
+{"side": "server", "ns": 1813380264041, "event": "timing", "room": 0, "revision": 1, "deadline": null, "terminal": 1812371217291, "acknowledgments": 2}
+{"side": "browser", "ns": 1813380350041, "event": "app_acknowledge_result", "seat": "A", "page": 2, "value": 1, "ms": 27, "visible": "visible"}
+{"side": "server", "ns": 1813380437750, "event": "acknowledge", "room": 0, "seat": "A", "retired": false}
+{"side": "browser", "ns": 1813381008541, "event": "release_enabled", "seat": "A", "page": 2, "value": false, "ms": 27.5999999998603, "visible": "visible"}
+{"side": "browser", "ns": 1813381847291, "event": "release_enabled", "seat": "B", "page": 1, "value": true, "ms": 131.60000000009313, "visible": "visible"}
+{"side": "browser", "ns": 1813396411833, "event": "release_enabled", "seat": "A", "page": 2, "value": true, "ms": 43, "visible": "visible"}
+{"side": "browser", "ns": 1813489580458, "event": "send", "seat": "A", "page": 2, "value": "release_room", "ms": 136.30000000004657, "visible": "visible"}
+{"side": "server", "ns": 1813489582166, "event": "close_requested", "socket": 4, "room": 0, "code": 4001}
+{"side": "server", "ns": 1813489703458, "event": "close_requested", "socket": 3, "room": 0, "code": 4001}
+{"side": "server", "ns": 1813489781541, "event": "timing", "room": 1, "revision": null, "deadline": null, "terminal": null, "acknowledgments": 0}
+{"side": "server", "ns": 1813489859750, "event": "release", "room": 0, "seat": "A", "retired": true}
+{"side": "browser", "ns": 1813489957416, "event": "release_enabled", "seat": "A", "page": 2, "value": false, "ms": 136.69999999995343, "visible": "visible"}
+{"side": "server", "ns": 1813490079291, "event": "writer_exit", "socket": 4, "room": 0, "pending_outbound": 0, "closing": true}
+{"side": "server", "ns": 1813490136125, "event": "writer_exit", "socket": 3, "room": 0, "pending_outbound": 0, "closing": true}
+{"side": "server", "ns": 1813490244791, "event": "close_write_attempt", "socket": 4, "code": 4001}
+{"side": "server", "ns": 1813490338791, "event": "close_write_returned", "socket": 4, "code": 4001}
+{"side": "server", "ns": 1813490394875, "event": "close_write_attempt", "socket": 3, "code": 4001}
+{"side": "server", "ns": 1813490502291, "event": "close_write_returned", "socket": 3, "code": 4001}
+{"side": "server", "ns": 1813490644250, "event": "transport_lost", "error": null, "socket": 4, "pending_inbound": 1, "writable": true}
+{"side": "server", "ns": 1813490768458, "event": "transport_lost", "error": null, "socket": 3, "pending_inbound": 1, "writable": true}
+{"side": "browser", "ns": 1813491391333, "event": "close_callback", "seat": "B", "page": 1, "value": 4001, "ms": 241.60000000009313, "visible": "visible"}
+{"side": "browser", "ns": 1813491621208, "event": "socket_closed", "seat": "B", "page": 1, "value": {"alias": 1, "code": 4001}, "ms": 241.70000000018626, "visible": "visible"}
+{"side": "browser", "ns": 1813492410083, "event": "connection_state", "seat": "B", "page": 1, "value": "", "ms": 242.5, "visible": "visible"}
+{"side": "browser", "ns": 1813495323833, "event": "close_callback", "seat": "A", "page": 2, "value": 4001, "ms": 142.0999999998603, "visible": "visible"}
+{"side": "browser", "ns": 1813495625625, "event": "socket_closed", "seat": "A", "page": 2, "value": {"alias": 1, "code": 4001}, "ms": 142.0999999998603, "visible": "visible"}
+{"side": "browser", "ns": 1813496130875, "event": "connection_state", "seat": "A", "page": 2, "value": "", "ms": 143, "visible": "visible"}
+{"side": "harness", "ns": 1813537558416, "event": "match_started", "room": 1}
+{"side": "browser", "ns": 1813605897041, "event": "socket_created", "seat": "A", "page": 2, "value": 2, "ms": 252.5999999998603, "visible": "visible"}
+{"side": "browser", "ns": 1813606141458, "event": "connection_state", "seat": "A", "page": 2, "value": "Connecting", "ms": 252.89999999990687, "visible": "visible"}
+{"side": "server", "ns": 1813607131958, "event": "timing", "room": 1, "revision": 0, "deadline": null, "terminal": null, "acknowledgments": 0}
+{"side": "server", "ns": 1813607206375, "event": "authentication", "socket": 5, "room": 1, "seat": "A"}
+{"side": "browser", "ns": 1813607260000, "event": "send", "seat": "A", "page": 2, "value": "auth", "ms": 254.0999999998603, "visible": "visible"}
+{"side": "server", "ns": 1813607328791, "event": "writer_start", "socket": 5, "room": 1, "pending_outbound": 1, "closing": false}
+{"side": "browser", "ns": 1813607397208, "event": "app_auth", "seat": "A", "page": 2, "value": 2, "ms": 254.0999999998603, "visible": "visible"}
+{"side": "browser", "ns": 1813607597625, "event": "connection_state", "seat": "A", "page": 2, "value": "Authenticating", "ms": 254.0999999998603, "visible": "visible"}
+{"side": "browser", "ns": 1813608034833, "event": "connection_state", "seat": "A", "page": 2, "value": "Connected", "ms": 254.89999999990687, "visible": "visible"}
+{"side": "browser", "ns": 1813715288125, "event": "socket_created", "seat": "B", "page": 1, "value": 2, "ms": 465.30000000004657, "visible": "visible"}
+{"side": "browser", "ns": 1813715731166, "event": "connection_state", "seat": "B", "page": 1, "value": "Connecting", "ms": 465.60000000009313, "visible": "visible"}
+{"side": "server", "ns": 1813716441125, "event": "timing", "room": 1, "revision": 1, "deadline": 1843716367916, "terminal": null, "acknowledgments": 0}
+{"side": "server", "ns": 1813716572791, "event": "authentication", "socket": 6, "room": 1, "seat": "B"}
+{"side": "browser", "ns": 1813716581458, "event": "send", "seat": "B", "page": 1, "value": "auth", "ms": 466.70000000018626, "visible": "visible"}
+{"side": "server", "ns": 1813716801958, "event": "writer_start", "socket": 6, "room": 1, "pending_outbound": 1, "closing": false}
+{"side": "browser", "ns": 1813716931541, "event": "app_auth", "seat": "B", "page": 1, "value": 2, "ms": 466.70000000018626, "visible": "visible"}
+{"side": "browser", "ns": 1813717256208, "event": "connection_state", "seat": "B", "page": 1, "value": "Authenticating", "ms": 466.80000000004657, "visible": "visible"}
+{"side": "browser", "ns": 1813717809166, "event": "connection_state", "seat": "B", "page": 1, "value": "Connected", "ms": 468.20000000018626, "visible": "visible"}
+{"side": "browser", "ns": 1813826398958, "event": "visibility", "seat": "A", "page": 1, "value": "hidden", "ms": 2804.1999999999534, "visible": "hidden"}
+{"side": "browser", "ns": 1813830425250, "event": "socket_created", "seat": "A", "page": 1, "value": 1, "ms": 6.5, "visible": "visible"}
+{"side": "server", "ns": 1813831734458, "event": "authentication", "socket": 7, "room": 1, "seat": null}
+{"side": "server", "ns": 1813831856625, "event": "close_write_attempt", "socket": 7, "code": 4001}
+{"side": "server", "ns": 1813831975041, "event": "close_write_returned", "socket": 7, "code": 4001}
+{"side": "browser", "ns": 1813832086875, "event": "send", "seat": "A", "page": 1, "value": "auth", "ms": 7.899999999906868, "visible": "visible"}
+{"side": "server", "ns": 1813832163666, "event": "transport_lost", "error": null, "socket": 7, "pending_inbound": 1, "writable": true}
+{"side": "browser", "ns": 1813832330958, "event": "app_auth", "seat": "A", "page": 1, "value": 1, "ms": 7.899999999906868, "visible": "visible"}
+{"side": "browser", "ns": 1813832641875, "event": "connection_state", "seat": "A", "page": 1, "value": "Authenticating", "ms": 8, "visible": "visible"}
+{"side": "browser", "ns": 1813833400916, "event": "close_callback", "seat": "A", "page": 1, "value": 4001, "ms": 8.800000000046566, "visible": "visible"}
+{"side": "browser", "ns": 1813833536250, "event": "socket_closed", "seat": "A", "page": 1, "value": {"alias": 1, "code": 4001}, "ms": 8.899999999906868, "visible": "visible"}
+{"side": "browser", "ns": 1813833646875, "event": "connection_state", "seat": "A", "page": 1, "value": "", "ms": 9.699999999953434, "visible": "visible"}
+{"side": "browser", "ns": 1813848663791, "event": "visibility", "seat": "A", "page": 1, "value": "hidden", "ms": 24.800000000046566, "visible": "hidden"}
+{"side": "server", "ns": 1813850402750, "event": "transport_disconnect", "socket": 6, "code": 1005}
+{"side": "server", "ns": 1813850542583, "event": "transport_lost", "error": null, "socket": 6, "pending_inbound": 0, "writable": true}
+{"side": "browser", "ns": 1813850576875, "event": "connection_state", "seat": "B", "page": 1, "value": "Offline", "ms": 600.8000000000466, "visible": "visible"}
+{"side": "server", "ns": 1813850677375, "event": "writer_exit", "socket": 6, "room": 1, "pending_outbound": 0, "closing": false}
+{"side": "browser", "ns": 1813850877791, "event": "visibility", "seat": "B", "page": 1, "value": "hidden", "ms": 600.8000000000466, "visible": "hidden"}
+{"side": "server", "ns": 1813850908041, "event": "timing", "room": 1, "revision": 1, "deadline": 1814850811916, "terminal": null, "acknowledgments": 0}
+{"side": "server", "ns": 1814851581791, "event": "timing", "room": 1, "revision": 1, "deadline": null, "terminal": 1814851437291, "acknowledgments": 0}
+{"side": "browser", "ns": 1814853816875, "event": "release_enabled", "seat": "A", "page": 2, "value": false, "ms": 1500, "visible": "visible"}
+{"side": "browser", "ns": 1815723241916, "event": "visibility", "seat": "B", "page": 1, "value": "hidden", "ms": 1873, "visible": "hidden"}
+{"side": "browser", "ns": 1815726496625, "event": "socket_created", "seat": "B", "page": 1, "value": 1, "ms": 4.600000000093132, "visible": "visible"}
+{"side": "server", "ns": 1815727584375, "event": "authentication", "socket": 8, "room": 1, "seat": "B"}
+{"side": "server", "ns": 1815727750541, "event": "writer_start", "socket": 8, "room": 1, "pending_outbound": 1, "closing": false}
+{"side": "browser", "ns": 1815728458166, "event": "send", "seat": "B", "page": 1, "value": "auth", "ms": 5.699999999953434, "visible": "visible"}
+{"side": "browser", "ns": 1815728723541, "event": "app_auth", "seat": "B", "page": 1, "value": 1, "ms": 5.800000000046566, "visible": "visible"}
+{"side": "browser", "ns": 1815728931291, "event": "connection_state", "seat": "B", "page": 1, "value": "Authenticating", "ms": 5.800000000046566, "visible": "visible"}
+{"side": "browser", "ns": 1815729083250, "event": "connection_state", "seat": "B", "page": 1, "value": "Connected", "ms": 6.899999999906868, "visible": "visible"}
+{"side": "browser", "ns": 1815729184291, "event": "release_enabled", "seat": "B", "page": 1, "value": false, "ms": 7, "visible": "visible"}
+{"side": "browser", "ns": 1815746778750, "event": "app_acknowledge_result", "seat": "A", "page": 2, "value": 2, "ms": 2393.5999999998603, "visible": "visible"}
+{"side": "server", "ns": 1815746897375, "event": "timing", "room": 1, "revision": 1, "deadline": null, "terminal": 1814851437291, "acknowledgments": 1}
+{"side": "browser", "ns": 1815747119375, "event": "release_enabled", "seat": "A", "page": 2, "value": false, "ms": 2393.899999999907, "visible": "visible"}
+{"side": "server", "ns": 1815747093250, "event": "acknowledge", "room": 1, "seat": "A", "retired": false}
+{"side": "browser", "ns": 1815748093083, "event": "release_enabled", "seat": "B", "page": 1, "value": false, "ms": 26.100000000093132, "visible": "visible"}
+{"side": "browser", "ns": 1815762622791, "event": "release_enabled", "seat": "A", "page": 2, "value": false, "ms": 2409.399999999907, "visible": "visible"}
+{"side": "browser", "ns": 1815780377916, "event": "app_acknowledge_result", "seat": "B", "page": 1, "value": 1, "ms": 58.39999999990687, "visible": "visible"}
+{"side": "server", "ns": 1815780410291, "event": "timing", "room": 1, "revision": 1, "deadline": null, "terminal": 1814851437291, "acknowledgments": 2}
+{"side": "server", "ns": 1815780530250, "event": "acknowledge", "room": 1, "seat": "B", "retired": false}
+{"side": "browser", "ns": 1815780767208, "event": "release_enabled", "seat": "B", "page": 1, "value": false, "ms": 58.800000000046566, "visible": "visible"}
+{"side": "browser", "ns": 1815782066041, "event": "release_enabled", "seat": "A", "page": 2, "value": true, "ms": 2428.0999999998603, "visible": "visible"}
+{"side": "browser", "ns": 1815796008750, "event": "release_enabled", "seat": "B", "page": 1, "value": true, "ms": 74, "visible": "visible"}
+{"side": "server", "ns": 1815813479500, "event": "close_requested", "socket": 5, "room": 1, "code": 4001}
+{"side": "server", "ns": 1815813542750, "event": "close_requested", "socket": 8, "room": 1, "code": 4001}
+{"side": "browser", "ns": 1815813592333, "event": "send", "seat": "A", "page": 2, "value": "release_room", "ms": 2460.3000000000466, "visible": "visible"}
+{"side": "server", "ns": 1815813606208, "event": "timing", "room": 2, "revision": null, "deadline": null, "terminal": null, "acknowledgments": 0}
+{"side": "server", "ns": 1815813663333, "event": "release", "room": 1, "seat": "A", "retired": true}
+{"side": "server", "ns": 1815813910875, "event": "writer_exit", "socket": 5, "room": 1, "pending_outbound": 0, "closing": true}
+{"side": "browser", "ns": 1815814031208, "event": "release_enabled", "seat": "A", "page": 2, "value": false, "ms": 2460.6999999999534, "visible": "visible"}
+{"side": "server", "ns": 1815814094083, "event": "writer_exit", "socket": 8, "room": 1, "pending_outbound": 0, "closing": true}
+{"side": "server", "ns": 1815814282166, "event": "close_write_attempt", "socket": 5, "code": 4001}
+{"side": "server", "ns": 1815814465791, "event": "close_write_returned", "socket": 5, "code": 4001}
+{"side": "server", "ns": 1815814569583, "event": "close_write_attempt", "socket": 8, "code": 4001}
+{"side": "server", "ns": 1815814658541, "event": "close_write_returned", "socket": 8, "code": 4001}
+{"side": "server", "ns": 1815814781916, "event": "transport_lost", "error": null, "socket": 5, "pending_inbound": 1, "writable": true}
+{"side": "server", "ns": 1815814882041, "event": "transport_lost", "error": null, "socket": 8, "pending_inbound": 1, "writable": true}
+{"side": "browser", "ns": 1815815632166, "event": "close_callback", "seat": "B", "page": 1, "value": 4001, "ms": 93.60000000009313, "visible": "visible"}
+{"side": "browser", "ns": 1815815791041, "event": "socket_closed", "seat": "B", "page": 1, "value": {"alias": 1, "code": 4001}, "ms": 93.60000000009313, "visible": "visible"}
+{"side": "browser", "ns": 1815819056500, "event": "connection_state", "seat": "B", "page": 1, "value": "Offline", "ms": 97.30000000004657, "visible": "visible"}
+{"side": "browser", "ns": 1815819318833, "event": "release_enabled", "seat": "B", "page": 1, "value": false, "ms": 97.30000000004657, "visible": "visible"}
+{"side": "browser", "ns": 1815819535208, "event": "visibility", "seat": "B", "page": 1, "value": "hidden", "ms": 97.30000000004657, "visible": "hidden"}
+{"side": "browser", "ns": 1815823023083, "event": "socket_created", "seat": "B", "page": 1, "value": 1, "ms": 5.899999999906868, "visible": "visible"}
+{"side": "server", "ns": 1815824149666, "event": "authentication", "socket": 9, "room": 2, "seat": null}
+{"side": "browser", "ns": 1815824225791, "event": "send", "seat": "B", "page": 1, "value": "auth", "ms": 7.199999999953434, "visible": "visible"}
+{"side": "server", "ns": 1815824270875, "event": "close_write_attempt", "socket": 9, "code": 4001}
+{"side": "server", "ns": 1815824353125, "event": "close_write_returned", "socket": 9, "code": 4001}
+{"side": "browser", "ns": 1815824389208, "event": "app_auth", "seat": "B", "page": 1, "value": 1, "ms": 7.199999999953434, "visible": "visible"}
+{"side": "server", "ns": 1815824524875, "event": "transport_lost", "error": null, "socket": 9, "pending_inbound": 1, "writable": true}
+{"side": "browser", "ns": 1815824585291, "event": "connection_state", "seat": "B", "page": 1, "value": "Authenticating", "ms": 7.2999999998137355, "visible": "visible"}
+{"side": "browser", "ns": 1815825230541, "event": "close_callback", "seat": "B", "page": 1, "value": 4001, "ms": 8, "visible": "visible"}
+{"side": "browser", "ns": 1815825443375, "event": "socket_closed", "seat": "B", "page": 1, "value": {"alias": 1, "code": 4001}, "ms": 8.099999999860302, "visible": "visible"}
+{"side": "browser", "ns": 1815825630458, "event": "connection_state", "seat": "B", "page": 1, "value": "", "ms": 8.699999999953434, "visible": "visible"}
+{"side": "browser", "ns": 1815829308250, "event": "close_callback", "seat": "A", "page": 2, "value": 4001, "ms": 2476, "visible": "visible"}
+{"side": "browser", "ns": 1815829476458, "event": "socket_closed", "seat": "A", "page": 2, "value": {"alias": 2, "code": 4001}, "ms": 2476, "visible": "visible"}
+{"side": "server", "ns": 1815942166166, "event": "event_loop_sample", "delay_ms": 1.0616659999413969}
+{"side": "browser", "ns": 1818360157000, "event": "event_loop_sample", "seat": "A", "page": 2, "value": 0.30000000004656613, "ms": 5006, "visible": "visible"}
+{"side": "browser", "ns": 1820319792041, "event": "socket_created", "seat": "A", "page": 2, "value": 3, "ms": 6963.59999999986, "visible": "visible"}
+{"side": "browser", "ns": 1820321369583, "event": "connection_state", "seat": "A", "page": 2, "value": "Connecting", "ms": 6963.899999999907, "visible": "visible"}
+{"side": "browser", "ns": 1820322113250, "event": "release_enabled", "seat": "A", "page": 2, "value": false, "ms": 6963.899999999907, "visible": "visible"}
+{"side": "server", "ns": 1820324175791, "event": "authentication", "socket": 10, "room": 2, "seat": null}
+{"side": "browser", "ns": 1820324305333, "event": "send", "seat": "A", "page": 2, "value": "auth", "ms": 6970.59999999986, "visible": "visible"}
+{"side": "server", "ns": 1820324375666, "event": "close_write_attempt", "socket": 10, "code": 4001}
+{"side": "server", "ns": 1820324550250, "event": "close_write_returned", "socket": 10, "code": 4001}
+{"side": "browser", "ns": 1820324648708, "event": "app_auth", "seat": "A", "page": 2, "value": 3, "ms": 6970.699999999953, "visible": "visible"}
+{"side": "server", "ns": 1820324801041, "event": "transport_lost", "error": null, "socket": 10, "pending_inbound": 1, "writable": true}
+{"side": "browser", "ns": 1820324920500, "event": "connection_state", "seat": "A", "page": 2, "value": "Authenticating", "ms": 6970.699999999953, "visible": "visible"}
+{"side": "browser", "ns": 1820325447333, "event": "release_enabled", "seat": "A", "page": 2, "value": false, "ms": 6970.800000000047, "visible": "visible"}
+{"side": "browser", "ns": 1820326036375, "event": "close_callback", "seat": "A", "page": 2, "value": 4001, "ms": 6972.199999999953, "visible": "visible"}
+{"side": "browser", "ns": 1820326322416, "event": "socket_closed", "seat": "A", "page": 2, "value": {"alias": 3, "code": 4001}, "ms": 6972.300000000047, "visible": "visible"}
+{"side": "browser", "ns": 1820327170000, "event": "connection_state", "seat": "A", "page": 2, "value": "", "ms": 6974, "visible": "visible"}
+{"side": "harness", "ns": 1820684626875, "event": "match_started", "room": 2}
+{"side": "browser", "ns": 1820714646000, "event": "socket_created", "seat": "A", "page": 2, "value": 4, "ms": 7361.300000000047, "visible": "visible"}
+{"side": "browser", "ns": 1820714972416, "event": "connection_state", "seat": "A", "page": 2, "value": "Connecting", "ms": 7361.59999999986, "visible": "visible"}
+{"side": "server", "ns": 1820715946041, "event": "timing", "room": 2, "revision": 0, "deadline": null, "terminal": null, "acknowledgments": 0}
+{"side": "server", "ns": 1820716031125, "event": "authentication", "socket": 11, "room": 2, "seat": "A"}
+{"side": "server", "ns": 1820716164125, "event": "writer_start", "socket": 11, "room": 2, "pending_outbound": 1, "closing": false}
+{"side": "browser", "ns": 1820716268500, "event": "send", "seat": "A", "page": 2, "value": "auth", "ms": 7362.800000000047, "visible": "visible"}
+{"side": "browser", "ns": 1820716493166, "event": "app_auth", "seat": "A", "page": 2, "value": 4, "ms": 7362.800000000047, "visible": "visible"}
+{"side": "browser", "ns": 1820716712500, "event": "connection_state", "seat": "A", "page": 2, "value": "Authenticating", "ms": 7362.800000000047, "visible": "visible"}
+{"side": "browser", "ns": 1820717015708, "event": "connection_state", "seat": "A", "page": 2, "value": "Connected", "ms": 7363.899999999907, "visible": "visible"}
+{"side": "browser", "ns": 1820764651625, "event": "socket_created", "seat": "B", "page": 1, "value": 2, "ms": 4947.5, "visible": "visible"}
+{"side": "browser", "ns": 1820765130125, "event": "connection_state", "seat": "B", "page": 1, "value": "Connecting", "ms": 4947.799999999814, "visible": "visible"}
+{"side": "browser", "ns": 1820766194041, "event": "send", "seat": "B", "page": 1, "value": "auth", "ms": 4949.199999999953, "visible": "visible"}
+{"side": "server", "ns": 1820766210291, "event": "timing", "room": 2, "revision": 1, "deadline": 1850766107833, "terminal": null, "acknowledgments": 0}
+{"side": "server", "ns": 1820766362166, "event": "authentication", "socket": 12, "room": 2, "seat": "B"}
+{"side": "browser", "ns": 1820766463583, "event": "app_auth", "seat": "B", "page": 1, "value": 2, "ms": 4949.199999999953, "visible": "visible"}
+{"side": "server", "ns": 1820766622333, "event": "writer_start", "socket": 12, "room": 2, "pending_outbound": 1, "closing": false}
+{"side": "browser", "ns": 1820766681666, "event": "connection_state", "seat": "B", "page": 1, "value": "Authenticating", "ms": 4949.299999999814, "visible": "visible"}
+{"side": "browser", "ns": 1820767686083, "event": "connection_state", "seat": "B", "page": 1, "value": "Connected", "ms": 4950.699999999953, "visible": "visible"}
+{"side": "browser", "ns": 1820824855833, "event": "event_loop_sample", "seat": "B", "page": 1, "value": 1.7999999998137355, "ms": 5007.799999999814, "visible": "visible"}
+{"side": "server", "ns": 1820869828250, "event": "transport_disconnect", "socket": 12, "code": 1005}
+{"side": "server", "ns": 1820870074000, "event": "transport_lost", "error": null, "socket": 12, "pending_inbound": 0, "writable": true}
+{"side": "browser", "ns": 1820870103291, "event": "connection_state", "seat": "B", "page": 1, "value": "Offline", "ms": 5052.899999999907, "visible": "visible"}
+{"side": "server", "ns": 1820870177458, "event": "writer_exit", "socket": 12, "room": 2, "pending_outbound": 0, "closing": false}
+{"side": "server", "ns": 1820870406333, "event": "timing", "room": 2, "revision": 1, "deadline": 1821870331875, "terminal": null, "acknowledgments": 0}
+{"side": "browser", "ns": 1820870453458, "event": "visibility", "seat": "B", "page": 1, "value": "hidden", "ms": 5052.899999999907, "visible": "hidden"}
+{"side": "server", "ns": 1820943411041, "event": "event_loop_sample", "delay_ms": 1.084416999901805}
+{"side": "server", "ns": 1821872085916, "event": "timing", "room": 2, "revision": 1, "deadline": null, "terminal": 1821871615666, "acknowledgments": 0}
+{"side": "browser", "ns": 1821877546666, "event": "release_enabled", "seat": "A", "page": 2, "value": false, "ms": 8522, "visible": "visible"}
+{"side": "browser", "ns": 1822750423166, "event": "visibility", "seat": "B", "page": 1, "value": "hidden", "ms": 1880.7000000001863, "visible": "hidden"}
+{"side": "browser", "ns": 1822755283958, "event": "socket_created", "seat": "B", "page": 1, "value": 1, "ms": 7.199999999953434, "visible": "visible"}
+{"side": "server", "ns": 1822756768041, "event": "authentication", "socket": 13, "room": 2, "seat": "B"}
+{"side": "server", "ns": 1822756943666, "event": "writer_start", "socket": 13, "room": 2, "pending_outbound": 1, "closing": false}
+{"side": "browser", "ns": 1822758172833, "event": "send", "seat": "B", "page": 1, "value": "auth", "ms": 9.100000000093132, "visible": "visible"}
+{"side": "browser", "ns": 1822758516833, "event": "app_auth", "seat": "B", "page": 1, "value": 1, "ms": 9.199999999953434, "visible": "visible"}
+{"side": "browser", "ns": 1822758795750, "event": "connection_state", "seat": "B", "page": 1, "value": "Authenticating", "ms": 9.199999999953434, "visible": "visible"}
+{"side": "browser", "ns": 1822758989083, "event": "connection_state", "seat": "B", "page": 1, "value": "Connected", "ms": 10.699999999953434, "visible": "visible"}
+{"side": "browser", "ns": 1822759117916, "event": "release_enabled", "seat": "B", "page": 1, "value": false, "ms": 10.699999999953434, "visible": "visible"}
+{"side": "browser", "ns": 1822796918416, "event": "app_acknowledge_result", "seat": "A", "page": 2, "value": 4, "ms": 9443.5, "visible": "visible"}
+{"side": "server", "ns": 1822796944166, "event": "timing", "room": 2, "revision": 1, "deadline": null, "terminal": 1821871615666, "acknowledgments": 1}
+{"side": "server", "ns": 1822797111625, "event": "acknowledge", "room": 2, "seat": "A", "retired": false}
+{"side": "browser", "ns": 1822797370583, "event": "release_enabled", "seat": "A", "page": 2, "value": false, "ms": 9443.899999999907, "visible": "visible"}
+{"side": "browser", "ns": 1822798491625, "event": "release_enabled", "seat": "B", "page": 1, "value": false, "ms": 50.60000000009313, "visible": "visible"}
+{"side": "browser", "ns": 1822812326916, "event": "release_enabled", "seat": "A", "page": 2, "value": false, "ms": 9458.899999999907, "visible": "visible"}
+{"side": "browser", "ns": 1823361222000, "event": "event_loop_sample", "seat": "A", "page": 2, "value": 1.1999999999534339, "ms": 10007.199999999953, "visible": "visible"}
+{"side": "server", "ns": 1825944993166, "event": "event_loop_sample", "delay_ms": 1.1385420000351587}
+{"side": "browser", "ns": 1826720630291, "event": "app_ping", "seat": "A", "page": 2, "value": 4, "ms": 13365.09999999986, "visible": "visible"}
+{"side": "browser", "ns": 1826722010750, "event": "app_pong", "seat": "A", "page": 2, "value": 4, "ms": 13367.699999999953, "visible": "visible"}
+{"side": "browser", "ns": 1827758756291, "event": "event_loop_sample", "seat": "B", "page": 1, "value": 1.3000000000465661, "ms": 5008.600000000093, "visible": "visible"}
+{"side": "browser", "ns": 1828362404000, "event": "event_loop_sample", "seat": "A", "page": 2, "value": 0.10000000009313226, "ms": 15007.300000000047, "visible": "visible"}
+{"side": "browser", "ns": 1828759952583, "event": "app_ping", "seat": "B", "page": 1, "value": 1, "ms": 6011.90000000014, "visible": "visible"}
+{"side": "browser", "ns": 1828760352875, "event": "app_pong", "seat": "B", "page": 1, "value": 1, "ms": 6012.600000000093, "visible": "visible"}
+{"side": "server", "ns": 1830946671958, "event": "event_loop_sample", "delay_ms": 1.1635420000857266}
+{"side": "browser", "ns": 1832725477791, "event": "app_ping", "seat": "A", "page": 2, "value": 4, "ms": 19369.899999999907, "visible": "visible"}
+{"side": "browser", "ns": 1832727107500, "event": "app_pong", "seat": "A", "page": 2, "value": 4, "ms": 19372.59999999986, "visible": "visible"}
+{"side": "browser", "ns": 1832757578708, "event": "event_loop_sample", "seat": "B", "page": 1, "value": 0, "ms": 10008.5, "visible": "visible"}
+{"side": "browser", "ns": 1833361183458, "event": "event_loop_sample", "seat": "A", "page": 2, "value": 0, "ms": 20006.899999999907, "visible": "visible"}
+{"side": "browser", "ns": 1834762900083, "event": "app_ping", "seat": "B", "page": 1, "value": 1, "ms": 12012.90000000014, "visible": "visible"}
+{"side": "browser", "ns": 1834764230041, "event": "app_pong", "seat": "B", "page": 1, "value": 1, "ms": 12015.40000000014, "visible": "visible"}
+{"side": "server", "ns": 1835948346208, "event": "event_loop_sample", "delay_ms": 1.1334579999129346}
+{"side": "browser", "ns": 1837758648791, "event": "event_loop_sample", "seat": "B", "page": 1, "value": 0.10000000009313226, "ms": 15008.600000000093, "visible": "visible"}
+{"side": "browser", "ns": 1838361744958, "event": "event_loop_sample", "seat": "A", "page": 2, "value": 0, "ms": 25006.300000000047, "visible": "visible"}
+{"side": "browser", "ns": 1838729402500, "event": "app_ping", "seat": "A", "page": 2, "value": 4, "ms": 25373.800000000047, "visible": "visible"}
+{"side": "browser", "ns": 1838731572333, "event": "app_pong", "seat": "A", "page": 2, "value": 4, "ms": 25376.5, "visible": "visible"}
+{"side": "server", "ns": 1840717132416, "event": "transport_ping", "socket": 11, "pending_inbound": 0, "writable": true}
+{"side": "server", "ns": 1840718035458, "event": "transport_pong", "rtt_ms": 1.365542000030473, "socket": 11, "pending_inbound": 0, "writable": true}
+{"side": "browser", "ns": 1840767796916, "event": "app_ping", "seat": "B", "page": 1, "value": 1, "ms": 18016.40000000014, "visible": "visible"}
+{"side": "browser", "ns": 1840769218708, "event": "app_pong", "seat": "B", "page": 1, "value": 1, "ms": 18018.800000000047, "visible": "visible"}
+{"side": "server", "ns": 1840950235375, "event": "event_loop_sample", "delay_ms": 1.1449579999407433}
+{"side": "server", "ns": 1842757768541, "event": "transport_ping", "socket": 13, "pending_inbound": 0, "writable": true}
+{"side": "browser", "ns": 1842758389458, "event": "event_loop_sample", "seat": "B", "page": 1, "value": 0, "ms": 20008.5, "visible": "visible"}
+{"side": "server", "ns": 1842759059041, "event": "transport_pong", "rtt_ms": 1.598000000058164, "socket": 13, "pending_inbound": 0, "writable": true}
+{"side": "browser", "ns": 1843363432208, "event": "event_loop_sample", "seat": "A", "page": 2, "value": 1.5999999998603016, "ms": 30008, "visible": "visible"}
+{"side": "browser", "ns": 1844733491791, "event": "app_ping", "seat": "A", "page": 2, "value": 4, "ms": 31378.09999999986, "visible": "visible"}
+{"side": "browser", "ns": 1844735108125, "event": "app_pong", "seat": "A", "page": 2, "value": 4, "ms": 31380.5, "visible": "visible"}
+{"side": "server", "ns": 1845952165250, "event": "event_loop_sample", "delay_ms": 1.1977500000739383}
+{"side": "browser", "ns": 1846767935166, "event": "app_ping", "seat": "B", "page": 1, "value": 1, "ms": 24019.800000000047, "visible": "visible"}
+{"side": "browser", "ns": 1846768679166, "event": "app_pong", "seat": "B", "page": 1, "value": 1, "ms": 24020.90000000014, "visible": "visible"}
+{"side": "browser", "ns": 1847759193333, "event": "event_loop_sample", "seat": "B", "page": 1, "value": 0.5, "ms": 25009, "visible": "visible"}
+{"side": "browser", "ns": 1848362314791, "event": "event_loop_sample", "seat": "A", "page": 2, "value": 0, "ms": 35006.89999999991, "visible": "visible"}
+{"side": "browser", "ns": 1850737993458, "event": "app_ping", "seat": "A", "page": 2, "value": 4, "ms": 37382.30000000005, "visible": "visible"}
+{"side": "browser", "ns": 1850739660000, "event": "app_pong", "seat": "A", "page": 2, "value": 4, "ms": 37384.80000000005, "visible": "visible"}
+{"side": "server", "ns": 1850953499291, "event": "event_loop_sample", "delay_ms": 0.5943329999809066}
+{"side": "browser", "ns": 1852758693625, "event": "event_loop_sample", "seat": "B", "page": 1, "value": 0, "ms": 30008.600000000093, "visible": "visible"}
+{"side": "browser", "ns": 1852771670833, "event": "app_ping", "seat": "B", "page": 1, "value": 1, "ms": 30022.100000000093, "visible": "visible"}
+{"side": "browser", "ns": 1852773553208, "event": "app_pong", "seat": "B", "page": 1, "value": 1, "ms": 30024.90000000014, "visible": "visible"}
+{"side": "browser", "ns": 1853362609166, "event": "event_loop_sample", "seat": "A", "page": 2, "value": 0.19999999995343387, "ms": 40007.19999999995, "visible": "visible"}
+{"side": "server", "ns": 1855955481208, "event": "event_loop_sample", "delay_ms": 1.1272089998328738}
+{"side": "browser", "ns": 1856740965333, "event": "app_ping", "seat": "A", "page": 2, "value": 4, "ms": 43385.5, "visible": "visible"}
+{"side": "browser", "ns": 1856742277416, "event": "app_pong", "seat": "A", "page": 2, "value": 4, "ms": 43387.89999999991, "visible": "visible"}
+{"side": "browser", "ns": 1857759364500, "event": "event_loop_sample", "seat": "B", "page": 1, "value": 0.30000000004656613, "ms": 35008.90000000014, "visible": "visible"}
+{"side": "browser", "ns": 1858363246125, "event": "event_loop_sample", "seat": "A", "page": 2, "value": 0.6000000000931323, "ms": 45007.80000000005, "visible": "visible"}
+{"side": "browser", "ns": 1858776833125, "event": "app_ping", "seat": "B", "page": 1, "value": 1, "ms": 36026.5, "visible": "visible"}
+{"side": "browser", "ns": 1858778369416, "event": "app_pong", "seat": "B", "page": 1, "value": 1, "ms": 36029.5, "visible": "visible"}
+{"side": "server", "ns": 1860718232291, "event": "transport_ping", "socket": 11, "pending_inbound": 0, "writable": true}
+{"side": "server", "ns": 1860719169583, "event": "transport_pong", "rtt_ms": 1.39016699995409, "socket": 11, "pending_inbound": 0, "writable": true}
+{"side": "server", "ns": 1860957493708, "event": "event_loop_sample", "delay_ms": 1.196124999978565}
+{"side": "browser", "ns": 1862746003125, "event": "app_ping", "seat": "A", "page": 2, "value": 4, "ms": 49389.69999999995, "visible": "visible"}
+{"side": "browser", "ns": 1862747545250, "event": "app_pong", "seat": "A", "page": 2, "value": 4, "ms": 49392.89999999991, "visible": "visible"}
+{"side": "browser", "ns": 1862757452541, "event": "event_loop_sample", "seat": "B", "page": 1, "value": 0, "ms": 40008.5, "visible": "visible"}
+{"side": "server", "ns": 1862758604791, "event": "transport_ping", "socket": 13, "pending_inbound": 0, "writable": true}
+{"side": "server", "ns": 1862759574416, "event": "transport_pong", "rtt_ms": 1.2019159998999385, "socket": 13, "pending_inbound": 0, "writable": true}
+{"side": "browser", "ns": 1863361333750, "event": "event_loop_sample", "seat": "A", "page": 2, "value": 0, "ms": 50006.09999999986, "visible": "visible"}
+{"side": "browser", "ns": 1864781796000, "event": "app_ping", "seat": "B", "page": 1, "value": 1, "ms": 42031.69999999995, "visible": "visible"}
+{"side": "browser", "ns": 1864783544250, "event": "app_pong", "seat": "B", "page": 1, "value": 1, "ms": 42034.30000000005, "visible": "visible"}
+{"side": "server", "ns": 1865959274083, "event": "event_loop_sample", "delay_ms": 1.1698750001869485}
+{"side": "browser", "ns": 1867758976791, "event": "event_loop_sample", "seat": "B", "page": 1, "value": 0.6999999999534339, "ms": 45009.19999999995, "visible": "visible"}
+{"side": "browser", "ns": 1868362800791, "event": "event_loop_sample", "seat": "A", "page": 2, "value": 1.4000000001396984, "ms": 55007.5, "visible": "visible"}
+{"side": "browser", "ns": 1868749438291, "event": "app_ping", "seat": "A", "page": 2, "value": 4, "ms": 55394.30000000005, "visible": "visible"}
+{"side": "browser", "ns": 1868750327916, "event": "app_pong", "seat": "A", "page": 2, "value": 4, "ms": 55396.39999999991, "visible": "visible"}
+{"side": "browser", "ns": 1870785861583, "event": "app_ping", "seat": "B", "page": 1, "value": 1, "ms": 48035.60000000009, "visible": "visible"}
+{"side": "browser", "ns": 1870787445000, "event": "app_pong", "seat": "B", "page": 1, "value": 1, "ms": 48038, "visible": "visible"}
+{"side": "server", "ns": 1870960329458, "event": "event_loop_sample", "delay_ms": 0.37999999995008693}
+{"side": "browser", "ns": 1872758710583, "event": "event_loop_sample", "seat": "B", "page": 1, "value": 0, "ms": 50008.60000000009, "visible": "visible"}
+{"side": "browser", "ns": 1873359587541, "event": "event_loop_sample", "seat": "A", "page": 2, "value": 0, "ms": 60006.09999999986, "visible": "visible"}
+{"side": "browser", "ns": 1874753433875, "event": "app_ping", "seat": "A", "page": 2, "value": 4, "ms": 61397.69999999995, "visible": "visible"}
+{"side": "browser", "ns": 1874754736833, "event": "app_pong", "seat": "A", "page": 2, "value": 4, "ms": 61400, "visible": "visible"}
+{"side": "server", "ns": 1875962010583, "event": "event_loop_sample", "delay_ms": 1.0688329998629342}
+{"side": "browser", "ns": 1876787491333, "event": "app_ping", "seat": "B", "page": 1, "value": 1, "ms": 54039.60000000009, "visible": "visible"}
+{"side": "browser", "ns": 1876787835000, "event": "app_pong", "seat": "B", "page": 1, "value": 1, "ms": 54040.19999999995, "visible": "visible"}
+{"side": "browser", "ns": 1877756582916, "event": "event_loop_sample", "seat": "B", "page": 1, "value": 0, "ms": 55008.60000000009, "visible": "visible"}
+{"side": "browser", "ns": 1878359568375, "event": "event_loop_sample", "seat": "A", "page": 2, "value": 0.10000000009313226, "ms": 65006.19999999995, "visible": "visible"}
+{"side": "server", "ns": 1880718426541, "event": "transport_ping", "socket": 11, "pending_inbound": 0, "writable": true}
+{"side": "server", "ns": 1880718790125, "event": "transport_pong", "rtt_ms": 0.5594159999873227, "socket": 11, "pending_inbound": 0, "writable": true}
+{"side": "browser", "ns": 1880755459166, "event": "app_ping", "seat": "A", "page": 2, "value": 4, "ms": 67401.30000000005, "visible": "visible"}
+{"side": "browser", "ns": 1880756197708, "event": "app_pong", "seat": "A", "page": 2, "value": 4, "ms": 67402.3999999999, "visible": "visible"}
+{"side": "server", "ns": 1880963538500, "event": "event_loop_sample", "delay_ms": 1.1609999999109277}
+{"side": "browser", "ns": 1881961707833, "event": "send", "seat": "B", "page": 1, "value": "snapshot_request", "ms": 59212.19999999995, "visible": "visible"}
+{"side": "browser", "ns": 1881963076875, "event": "release_enabled", "seat": "B", "page": 1, "value": true, "ms": 59214.90000000014, "visible": "visible"}
+{"side": "browser", "ns": 1881970834208, "event": "send", "seat": "A", "page": 2, "value": "snapshot_request", "ms": 68616.30000000005, "visible": "visible"}
+{"side": "browser", "ns": 1881972055208, "event": "release_enabled", "seat": "A", "page": 2, "value": true, "ms": 68618.5, "visible": "visible"}
+{"side": "server", "ns": 1882005064541, "event": "close_requested", "socket": 11, "room": 2, "code": 4001}
+{"side": "server", "ns": 1882005442208, "event": "close_requested", "socket": 13, "room": 2, "code": 4001}
+{"side": "browser", "ns": 1882005442666, "event": "send", "seat": "B", "page": 1, "value": "release_room", "ms": 59256.80000000005, "visible": "visible"}
+{"side": "server", "ns": 1882005589375, "event": "timing", "room": 3, "revision": null, "deadline": null, "terminal": null, "acknowledgments": 0}
+{"side": "server", "ns": 1882005738291, "event": "release", "room": 2, "seat": "B", "retired": true}
+{"side": "browser", "ns": 1882006182041, "event": "release_enabled", "seat": "B", "page": 1, "value": false, "ms": 59257.80000000005, "visible": "visible"}
+{"side": "server", "ns": 1882006248916, "event": "writer_exit", "socket": 11, "room": 2, "pending_outbound": 0, "closing": true}
+{"side": "server", "ns": 1882006395125, "event": "writer_exit", "socket": 13, "room": 2, "pending_outbound": 0, "closing": true}
+{"side": "server", "ns": 1882006602250, "event": "close_write_attempt", "socket": 11, "code": 4001}
+{"side": "server", "ns": 1882006785250, "event": "close_write_returned", "socket": 11, "code": 4001}
+{"side": "server", "ns": 1882006898333, "event": "close_write_attempt", "socket": 13, "code": 4001}
+{"side": "server", "ns": 1882007002458, "event": "close_write_returned", "socket": 13, "code": 4001}
+{"side": "server", "ns": 1882007303541, "event": "transport_lost", "error": null, "socket": 11, "pending_inbound": 1, "writable": true}
+{"side": "server", "ns": 1882007650875, "event": "transport_lost", "error": null, "socket": 13, "pending_inbound": 1, "writable": true}
+{"side": "browser", "ns": 1882009894541, "event": "close_callback", "seat": "A", "page": 2, "value": 4001, "ms": 68654.8999999999, "visible": "visible"}
+{"side": "browser", "ns": 1882011268958, "event": "socket_closed", "seat": "A", "page": 2, "value": {"alias": 4, "code": 4001}, "ms": 68655.09999999986, "visible": "visible"}
+{"side": "browser", "ns": 1882011790875, "event": "close_callback", "seat": "B", "page": 1, "value": 4001, "ms": 59261.90000000014, "visible": "visible"}
+{"side": "browser", "ns": 1882012179333, "event": "socket_closed", "seat": "B", "page": 1, "value": {"alias": 1, "code": 4001}, "ms": 59262, "visible": "visible"}
+{"side": "browser", "ns": 1882012541375, "event": "connection_state", "seat": "A", "page": 2, "value": "", "ms": 68657.30000000005, "visible": "visible"}
+{"side": "browser", "ns": 1882012818416, "event": "connection_state", "seat": "B", "page": 1, "value": "", "ms": 59263.80000000005, "visible": "visible"}
+{"side": "harness", "ns": 1882048610833, "event": "server_teardown", "running": true}
+{"side": "server", "ns": 1882197500583, "event": "lifespan_end"}
+{"side": "harness", "ns": 1882230889416, "event": "server_exit", "returncode": -15}

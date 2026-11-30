@@ -1,0 +1,72 @@
+{"attempt": 8, "side": "server", "ns": 2188084727875, "event": "timing", "room": 2, "revision": 1, "deadline": null, "terminal": 2188084186583, "acknowledgments": 0}
+{"attempt": 8, "side": "browser", "ns": 2188960612500, "event": "visibility", "seat": "B", "value": "hidden", "ms": 1878.3999999999069, "visible": "hidden"}
+{"attempt": 8, "side": "server", "ns": 2188967483250, "event": "authentication", "socket": 13, "room": 2, "seat": "B"}
+{"attempt": 8, "side": "browser", "ns": 2188968171875, "event": "send", "seat": "B", "value": "auth", "ms": 8.5, "visible": "visible"}
+{"attempt": 8, "side": "browser", "ns": 2188968497583, "event": "connection_state", "seat": "B", "value": "Authenticating", "ms": 8.600000000093132, "visible": "visible"}
+{"attempt": 8, "side": "browser", "ns": 2188970489458, "event": "connection_state", "seat": "B", "value": "Connected", "ms": 10, "visible": "visible"}
+{"attempt": 8, "side": "server", "ns": 2188981205250, "event": "timing", "room": 2, "revision": 1, "deadline": null, "terminal": 2188084186583, "acknowledgments": 1}
+{"attempt": 8, "side": "server", "ns": 2188981408041, "event": "acknowledge", "room": 2, "seat": "A", "retired": false}
+{"attempt": 8, "side": "server", "ns": 2194453231083, "event": "transport_disconnect", "socket": 13, "code": 1005}
+{"attempt": 8, "side": "server", "ns": 2194453506250, "event": "transport_disconnect", "socket": 11, "code": 1005}
+{"attempt": 8, "side": "browser", "ns": 2194461255916, "event": "close_callback", "seat": "B", "value": 1006, "ms": 5487.5, "visible": "visible"}
+{"attempt": 8, "side": "browser", "ns": 2194462748833, "event": "close_callback", "seat": "A", "value": 1006, "ms": 14887.799999999814, "visible": "visible"}
+{"attempt": 8, "side": "browser", "ns": 2194463382375, "event": "connection_state", "seat": "A", "value": "Reconnecting", "ms": 14888.299999999814, "visible": "visible"}
+{"attempt": 8, "side": "browser", "ns": 2194463810541, "event": "connection_state", "seat": "B", "value": "Reconnecting", "ms": 5488.5, "visible": "visible"}
+{"attempt": 8, "side": "server", "ns": 2194707240458, "event": "authentication", "socket": 14, "room": 2, "seat": "B"}
+{"attempt": 8, "side": "browser", "ns": 2194707384041, "event": "send", "seat": "B", "value": "auth", "ms": 5744.299999999814, "visible": "visible"}
+{"attempt": 8, "side": "browser", "ns": 2194707646833, "event": "connection_state", "seat": "B", "value": "Authenticating", "ms": 5744.399999999907, "visible": "visible"}
+{"attempt": 8, "side": "server", "ns": 2194707765458, "event": "authentication", "socket": 15, "room": 2, "seat": "A"}
+{"attempt": 8, "side": "browser", "ns": 2194707909458, "event": "send", "seat": "A", "value": "auth", "ms": 15145.899999999907, "visible": "visible"}
+{"attempt": 8, "side": "browser", "ns": 2194708164708, "event": "connection_state", "seat": "A", "value": "Authenticating", "ms": 15146, "visible": "visible"}
+{"attempt": 8, "side": "browser", "ns": 2194708476500, "event": "connection_state", "seat": "B", "value": "Connected", "ms": 5749.399999999907, "visible": "visible"}
+{"attempt": 8, "side": "browser", "ns": 2194708669041, "event": "connection_state", "seat": "A", "value": "Connected", "ms": 15149.5, "visible": "visible"}
+{"attempt": 8, "side": "server", "ns": 2201526755125, "event": "transport_disconnect", "socket": 14, "code": 1001}
+{"attempt": 8, "side": "server", "ns": 2201530614708, "event": "transport_disconnect", "socket": 15, "code": 1001}
+{"attempt": 9, "side": "server", "ns": 2213557789208, "event": "timing", "room": 2, "revision": 1, "deadline": null, "terminal": 2213557287541, "acknowledgments": 0}
+{"attempt": 9, "side": "browser", "ns": 2214441632041, "event": "visibility", "seat": "B", "value": "hidden", "ms": 1886.7000000001863, "visible": "hidden"}
+{"attempt": 9, "side": "server", "ns": 2214446963625, "event": "authentication", "socket": 14, "room": 2, "seat": "B"}
+{"attempt": 9, "side": "browser", "ns": 2214447738708, "event": "send", "seat": "B", "value": "auth", "ms": 7.399999999906868, "visible": "visible"}
+{"attempt": 9, "side": "browser", "ns": 2214448150583, "event": "connection_state", "seat": "B", "value": "Authenticating", "ms": 7.5, "visible": "visible"}
+{"attempt": 9, "side": "browser", "ns": 2214448498916, "event": "connection_state", "seat": "B", "value": "Connected", "ms": 8.799999999813735, "visible": "visible"}
+{"attempt": 9, "side": "server", "ns": 2214481794666, "event": "timing", "room": 2, "revision": 1, "deadline": null, "terminal": 2213557287541, "acknowledgments": 1}
+{"attempt": 9, "side": "server", "ns": 2214481967500, "event": "acknowledge", "room": 2, "seat": "A", "retired": false}
+{"attempt": 9, "side": "server", "ns": 2226475416666, "event": "transport_disconnect", "socket": 14, "code": 1005}
+{"attempt": 9, "side": "server", "ns": 2226481321083, "event": "transport_disconnect", "socket": 13, "code": 1005}
+{"attempt": 9, "side": "browser", "ns": 2226481895166, "event": "close_callback", "seat": "B", "value": 1006, "ms": 12034.69999999972, "visible": "visible"}
+{"attempt": 9, "side": "browser", "ns": 2226482369875, "event": "close_callback", "seat": "A", "value": 1006, "ms": 21490.30000000028, "visible": "visible"}
+{"attempt": 9, "side": "browser", "ns": 2226482633791, "event": "connection_state", "seat": "B", "value": "Reconnecting", "ms": 12035.299999999814, "visible": "visible"}
+{"attempt": 9, "side": "browser", "ns": 2226482913125, "event": "connection_state", "seat": "A", "value": "Reconnecting", "ms": 21490.600000000093, "visible": "visible"}
+{"attempt": 9, "side": "server", "ns": 2226734206333, "event": "authentication", "socket": 15, "room": 2, "seat": "A"}
+{"attempt": 9, "side": "browser", "ns": 2226734175750, "event": "send", "seat": "A", "value": "auth", "ms": 21748.80000000028, "visible": "visible"}
+{"attempt": 9, "side": "server", "ns": 2226734825083, "event": "authentication", "socket": 16, "room": 2, "seat": "B"}
+{"attempt": 9, "side": "browser", "ns": 2226734924416, "event": "connection_state", "seat": "A", "value": "Authenticating", "ms": 21748.900000000373, "visible": "visible"}
+{"attempt": 9, "side": "browser", "ns": 2226735116750, "event": "send", "seat": "B", "value": "auth", "ms": 12294.299999999814, "visible": "visible"}
+{"attempt": 9, "side": "browser", "ns": 2226735309666, "event": "connection_state", "seat": "B", "value": "Authenticating", "ms": 12294.399999999907, "visible": "visible"}
+{"attempt": 9, "side": "browser", "ns": 2226735589458, "event": "connection_state", "seat": "A", "value": "Connected", "ms": 21751, "visible": "visible"}
+{"attempt": 9, "side": "browser", "ns": 2226735930833, "event": "connection_state", "seat": "B", "value": "Connected", "ms": 12296.299999999814, "visible": "visible"}
+{"attempt": 9, "side": "server", "ns": 2228128957166, "event": "transport_disconnect", "socket": 16, "code": 1005}
+{"attempt": 9, "side": "server", "ns": 2228129662708, "event": "transport_disconnect", "socket": 15, "code": 1005}
+{"attempt": 9, "side": "browser", "ns": 2228130248666, "event": "close_callback", "seat": "B", "value": 1006, "ms": 13689.100000000093, "visible": "visible"}
+{"attempt": 9, "side": "browser", "ns": 2228131403541, "event": "close_callback", "seat": "A", "value": 1006, "ms": 23144.700000000186, "visible": "visible"}
+{"attempt": 9, "side": "browser", "ns": 2228131681500, "event": "connection_state", "seat": "B", "value": "Reconnecting", "ms": 13689.69999999972, "visible": "visible"}
+{"attempt": 9, "side": "browser", "ns": 2228132016791, "event": "connection_state", "seat": "A", "value": "Reconnecting", "ms": 23145.200000000186, "visible": "visible"}
+{"attempt": 9, "side": "browser", "ns": 2228388992791, "event": "send", "seat": "B", "value": "auth", "ms": 13948.5, "visible": "visible"}
+{"attempt": 9, "side": "browser", "ns": 2228390041333, "event": "connection_state", "seat": "B", "value": "Authenticating", "ms": 13948.799999999814, "visible": "visible"}
+{"attempt": 9, "side": "server", "ns": 2228390043583, "event": "authentication", "socket": 17, "room": 2, "seat": "B"}
+{"attempt": 9, "side": "server", "ns": 2228391140583, "event": "authentication", "socket": 18, "room": 2, "seat": "A"}
+{"attempt": 9, "side": "browser", "ns": 2228391186875, "event": "send", "seat": "A", "value": "auth", "ms": 23406.400000000373, "visible": "visible"}
+{"attempt": 9, "side": "browser", "ns": 2228391912916, "event": "connection_state", "seat": "A", "value": "Authenticating", "ms": 23406.400000000373, "visible": "visible"}
+{"attempt": 9, "side": "browser", "ns": 2228392399166, "event": "connection_state", "seat": "B", "value": "Connected", "ms": 13952.19999999972, "visible": "visible"}
+{"attempt": 9, "side": "browser", "ns": 2228392712583, "event": "connection_state", "seat": "A", "value": "Connected", "ms": 23408.200000000186, "visible": "visible"}
+{"attempt": 9, "side": "server", "ns": 2232982782750, "event": "transport_disconnect", "socket": 17, "code": 1001}
+{"attempt": 9, "side": "server", "ns": 2232985512250, "event": "transport_disconnect", "socket": 18, "code": 1001}
+{"attempt": 10, "side": "server", "ns": 2244775147500, "event": "timing", "room": 2, "revision": 1, "deadline": null, "terminal": 2244774708958, "acknowledgments": 0}
+{"attempt": 10, "side": "browser", "ns": 2245665319083, "event": "visibility", "seat": "B", "value": "hidden", "ms": 1893.1000000000931, "visible": "hidden"}
+{"attempt": 10, "side": "server", "ns": 2245672265125, "event": "authentication", "socket": 13, "room": 2, "seat": "B"}
+{"attempt": 10, "side": "browser", "ns": 2245673019833, "event": "send", "seat": "B", "value": "auth", "ms": 9.899999999906868, "visible": "visible"}
+{"attempt": 10, "side": "browser", "ns": 2245673274416, "event": "connection_state", "seat": "B", "value": "Authenticating", "ms": 9.899999999906868, "visible": "visible"}
+{"attempt": 10, "side": "browser", "ns": 2245675318541, "event": "connection_state", "seat": "B", "value": "Connected", "ms": 11.299999999813735, "visible": "visible"}
+{"attempt": 10, "side": "server", "ns": 2245697464583, "event": "timing", "room": 2, "revision": 1, "deadline": null, "terminal": 2244774708958, "acknowledgments": 1}
+{"attempt": 10, "side": "server", "ns": 2245697690500, "event": "acknowledge", "room": 2, "seat": "A", "retired": false}
+{"attempt": 10, "side": "server", "ns": 2259434869666, "event": "transport_disconnect", "socket": 13, "code": 1001}
+{"attempt": 10, "side": "server", "ns": 2259437573958, "event": "transport_disconnect", "socket": 11, "code": 1001}

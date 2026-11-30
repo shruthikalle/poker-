@@ -1,6 +1,6 @@
-# Known-answer cases
+# Legacy known-answer cases
 
-These fixtures describe the implemented variant. Exact deadline boundaries use a controllable clock. The live browser fixtures include additional fixed showdown and tie deals.
+These fixtures describe the historical configurable ruleset retained in regression tests. The normal application uses the [PDF rule contract](rules.md). Exact deadline boundaries use a controllable clock. The live browser fixtures include additional fixed showdown and tie deals.
 
 ### Common fixture
 

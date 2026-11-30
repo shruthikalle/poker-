@@ -1,4 +1,8 @@
-# Specification discrepancies
+# Historical specification discrepancies
+
+This record describes the configurable ruleset before the PDF-rule migration in
+`226d2ed`. See the [current rules review](requirements-verification.md#joint-review)
+for the implemented PDF defaults and outstanding approvals.
 
 The [implemented rules](../../docs/rules-reconciliation.md) and [wire contract](../../docs/protocol.md)
 govern the application checks. The [target draft](../../docs/rules.md)

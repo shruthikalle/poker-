@@ -19,7 +19,7 @@ uv run --locked --no-dev uvicorn poker.server:create_app --factory --host 127.0.
 
 Open http://127.0.0.1:8000/ in two independent browser contexts. The table settings are fixed. Create a room, share its code, and join from the second context. The browser displays server-provided legal actions, current board, pot, stacks, timers, and result. Both players choose **Ready** after a settled hand. Refreshing the same tab can restore its seat during the reconnect grace period.
 
-After a match ends, use **Acknowledge result**. With both seats acknowledged, either can select **Release completed room** immediately. With one acknowledgment, either seat can release 60 seconds after the match ended. A completed room stays reserved until a player explicitly releases it. After release, the browsers return to the lobby, where players can explicitly create or join a fresh room.
+After a match ends, use **Acknowledge result**. The browser can reconnect during retention and recover your acknowledgment and match history. With both seats acknowledged, either can select **Release completed room** immediately. With one acknowledgment, either seat can release 60 seconds after the match ended. A completed room stays reserved until a player explicitly releases it. After release, the browsers return to the lobby, where players can explicitly create or join a fresh room.
 
 The **Action history** panel shows the current hand's blinds, betting actions, public cards, and results in order. It shows the chips paid by each action and labels server timeouts. Both seats recover the same history on refresh or reconnect. The next deal starts a fresh history.
 
@@ -63,6 +63,8 @@ The [public action history verification](evidence/public-action-history/verifica
 The [match history verification](evidence/match-history/verification.md) covers exact payouts, retention beyond 50 hands, cross-browser recovery, and the installed wheel.
 
 The [combined integration audit](evidence/integration-hardening/verification.md) records the 100-room stress test, cross-browser fault checks, and the remaining wall-clock rollover issue.
+
+The [final verification record](evidence/final-correctness-audit/final-verification.md) covers the integrated candidate, terminal recovery and release gates.
 
 The [PDF Day 9 simulation](evidence/pdf-rules/day9-notes.md) records 1,000 seeded hands. [Day 10 evidence](evidence/pdf-rules/day10-notes.md) covers the true baseline, rejected-action transition decision, and session recovery. [Day 11 evidence](evidence/pdf-rules/day11-notes.md) covers mutation checks and live private snapshots. [Day 12 verification](evidence/pdf-rules/day12-verification.md) records the final regression, browser run, and clean-checkout package audit.
 

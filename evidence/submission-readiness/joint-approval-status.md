@@ -1,4 +1,7 @@
-# Proposed final wording for joint review
+# Historical rules proposal for joint review
+
+This record predates the PDF-rule migration in `226d2ed`. The current default
+and outstanding decisions are in the [current rules review](../final-correctness-audit/requirements-verification.md#joint-review).
 
 Joint approval of changes to the rules and interrupted-pot handling is pending. The following describes current runtime behavior.
 
