@@ -357,8 +357,35 @@ def installed_app(browser, url):
         expect(a.locator("#match-hands li")).to_contain_text(
             "Hand 1 · Opponent won by fold"
         )
+        b.get_by_role("button", name="Call · 5", exact=True).click()
+        wait_text(a, "#pot", "20 chips")
+        a.get_by_role("button", name="Check", exact=True).click()
+        for stage, cards in (("Flop", 3), ("Turn", 4), ("River", 5)):
+            for page in (a, b):
+                wait_text(page, "#game-title", f"Hand 2 · {stage}")
+                expect(page.locator("#board .face")).to_have_count(cards)
+                expect(page.locator("#opponent-cards .face")).to_have_count(0)
+            a.get_by_role("button", name="Check", exact=True).click()
+            b.get_by_role("button", name="Check", exact=True).click()
+        for page in (a, b):
+            wait_text(page, "#match-completed", "2")
+            wait_text(page, "#pot", "0 chips")
+            expect(page.locator("#opponent-cards .face")).to_have_count(2)
+            expect(page.locator("#match-hands li").last).to_contain_text(
+                "20 chips awarded"
+            )
+        outcome = a.locator("#result-title").inner_text()
+        wait_text(b, "#result-title", outcome)
+        ending = {
+            "Player A wins at showdown": (505, 495),
+            "Player B wins at showdown": (485, 515),
+            "Showdown tie": (495, 505),
+        }[outcome]
+        for page, stack in zip((a, b), ending, strict=True):
+            wait_text(page, "#your-stack", f"{stack} chips")
         print(
-            "installed app: 7 assets, health, independent admission and sockets, fold 495/505, Ready → 485/500 + pot 15, archive retained after refresh",
+            "installed app: 7 assets, independent seats, fold 495/505, Ready and"
+            " refresh recover history, randomly dealt second hand settles 20 at showdown",
             flush=True,
         )
 
