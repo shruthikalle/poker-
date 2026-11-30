@@ -1,4 +1,4 @@
-# Heads-Up Live Poker
+ok# Heads-Up Live Poker
 
 A local two-player Texas Hold'em game using virtual chips. The server owns the deck, rules, clocks, and game state. Each authenticated browser receives only its own private view.
 
