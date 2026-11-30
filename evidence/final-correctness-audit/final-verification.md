@@ -1,12 +1,12 @@
 # Integrated correctness and release verification
 
-The candidate verifies the implemented PDF and legacy rules and recovers retained terminal rooms after socket loss. The original proposal and comprehensive spec have been reconciled with the implemented contracts. Code freeze remains gated on explicit joint rules and interrupted-pot approval, joint candidate review, and publication. The exact candidate commit, tree, and remote revision are reported alongside this record.
+The candidate verifies the implemented PDF and legacy rules and recovers retained terminal rooms after socket loss. The original proposal and comprehensive spec have been reconciled with the implemented contracts. Both partners approved the final rules and interrupted-pot policy. Code freeze still requires joint candidate review and publication. The exact candidate commit, tree, and remote revision are reported alongside this record.
 
 ## Starting point, scope, and ownership
 
 The verified starting main and fetched remote main were `9fc32387279afa8b8bc9a1daeaba24b323d4b1a3` at tree `59c181a8d9783e1bd142090e98d53967fe1ba326` with 78 reachable commits. The starting tree was clean. Fetches showed no newer remote main commit or unmerged remote branches, and GitHub returned no open pull requests. The baseline passed 173 Python tests normally and with warnings as errors, and 19 JavaScript tests. The existing history gives 64 reachable commits to Deepthi and 14 to shruthikalle at baseline. The application includes Shruthik's engine, first lobby and PDF migration, and Deepthi's room admission, coordinator, transport, clocks, histories, browser and verification.
 
-The [requirements matrix and joint review](requirements-verification.md) cover earlier milestones, implementation ownership, the original proposal, the comprehensive spec and the interrupted pot. The jointly recorded 50-hand archive approval stands. The final rules, interrupted-pot policy and residual transport risk await both partners' review.
+The [requirements matrix and joint review](requirements-verification.md) cover earlier milestones, implementation ownership, reconciliation, and the recorded decisions. The jointly recorded 50-hand archive approval stands. The review of the exact candidate includes acknowledgment of the residual transport risk.
 
 ## Independent poker answers and application projections
 
@@ -26,6 +26,8 @@ The engine and wire tests verify check, call, bet, raise, fold and Ready eligibi
 
 Raw tests cover missing or invalid auth, invalid origins and admissions, retired and displaced sockets, malformed or unsupported commands, revisions and identifiers, and wrong-seat actions. The installed runtime accepted a 4,096-byte ping and closed at 4,097 bytes with code 1009. Allowlisted payloads and distinct browser contexts verified own-card visibility, authorized paid-showdown reveal, concealed peer cards during fold and interruption, and credential exclusion from histories. The shared action history restores ordered public blinds, payments, board, and outcomes on reconnect. Exact replay, Ready, and room retirement exercise the respective history boundaries.
 
+A same-origin request addressed to the synthetic non-loopback host `poker-peer.test` reached the ASGI page handler. Admission context, creation and join each returned 403, and the WebSocket was denied with code 1008 before authentication. The matching loopback origin completed admission and authenticated as its own seat. The [transport boundary regression](../../tests/test_transport_boundaries.py) exercises both cases without binding to a LAN interface. The deployed service assumes trusted loopback, and origin-less clients are outside the browser-origin check. Actual two-host gameplay requires a trusted setup, such as an authorized encrypted tunnel that presents the same loopback origin on the peer. No second endpoint or tunnel was available for a two-host run, so cross-host gameplay remains unverified.
+
 The package audit encountered a false-positive privacy assertion on the second hand. The old checker searched the entire wire payload for the string value of a current private card. A fresh deck can deal the same value as a previous public board card, which the archive legitimately preserves. The package fixture now deals a previous public board card to each seat in the next hand and checks the current payload and archival field allowlist separately. It checks that the archived board matches the authorized public showdown board. The wheel probe then passed both authenticated recoveries and fresh-room admission.
 
 The strict Python suite completed 100 socket-handler room generations and a separate 25-generation workload. The main workload used 200 distinct credentials and one scheduler start, peaked at three tracked gameplay/lobby writers, sampled 1/32 in the initial attach queue, and found zero active writers, admission records, replay entries or deadlines after each release. A blocked writer separately reached all 32 queue entries and was closed with 1013 while the healthy seat received the committed settlement. The suite tracked Python allocations of 113,455, 129,564, 137,300 and 154,329 bytes at each 25-room sample and a 740,878-byte peak. Those samples include test harness allocations. Process RSS was unmeasured.
@@ -36,7 +38,7 @@ Action history reached 31 PDF events and 27 legacy events. Compact snapshots gre
 
 | Check | Observed result |
 | --- | --- |
-| Python and JavaScript | 174 Python tests passed normally and with warnings as errors. 19 JavaScript tests passed. |
+| Python and JavaScript | The initial verified candidate passed 174 Python tests normally and with warnings as errors, and 19 JavaScript tests. The final exact-candidate result includes the new non-loopback origin regression. |
 | Seeded application suite | 100 distinct seeds, 50 per ruleset, chose 6,000 operations. Observed 2,372 accepted commands, 745 rejections, 443 exact replays, 660 settlements, 601 disconnect/reconnect selections, 601 replacements and 160 simulated releases. |
 | Partner evidence | 1,000 seeded PDF hands, 7,951 accepted actions, 249 showdowns, 751 folds and eight full matches matched the tracked result. The original baseline, immutable transition comparison, five engine mutations, and raw projection privacy reproduced the tracked outputs. |
 | Historical app comparisons | Isolated historical checkouts reproduced missing action history at `a860e8f` and the missing completed archive at `ca07841`. The current live probes restored both. The replay, paused-clock, coordinator atomicity, and legacy private-view comparisons reproduced the expected outcomes. |
@@ -59,6 +61,7 @@ Recommended reproduction commands are in the [README](../../README.md), [combine
 | `d35d564` Verify recovery and showdown from isolated installations | Runs the prepared browser showdown from the isolated checkout and expands the wheel's terminal and successor-room checks. |
 | `38af9f9` Distinguish historical board cards in the wire privacy check | Forces overlapping card values across two deals and verifies current and archival fields independently. |
 | `ea8a0f2` Verify randomly dealt showdown through the normal launch | Extends the ordinary installed browser smoke through a full random showdown, exact payouts and the resulting archive. |
+| `df4f671` Reconcile proposal and comprehensive specification with release evidence | Maps both source documents to the implemented behavior and records the two-browser and rule reconciliation gates. |
 
 The evidence commit updates the requirements and release record. The remote remains at the starting revision while joint review is pending.
 
@@ -68,7 +71,7 @@ The evidence commit updates the requirements and release record. The remote rema
 | --- | --- |
 | 1. Proposal behavior | Pass for the two-browser demonstration in proposal §§1–2. Cross-host play remains unverified. |
 | 2. Comprehensive rules reconciliation | Pass for technical reconciliation. The matrix records source proposals, implemented choices, and example protocol differences. Joint sign-off is Gate 3. |
-| 3. Joint rules and interrupted-pot approval | Blocked. Record explicit approval from both partners for each policy. |
+| 3. Joint rules and interrupted-pot approval | Pass. Deepthi Morusupalli and Srishruthik Alle explicitly approved both policies. |
 | 4. Default PDF gameplay | Pass. Prepared and normal application checks passed. |
 | 5. Legacy compatibility | Pass. Legacy engine, live, mixed-browser and seeded checks passed. |
 | 6. Independent known answers | Pass. Prepared categories, paid and interrupted scenarios reconciled. |

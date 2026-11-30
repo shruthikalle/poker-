@@ -67,6 +67,29 @@ class TransportBoundaryTests(unittest.TestCase):
             )
             self.assertEqual(ws.receive_json()["seat"], "A")
 
+    def test_same_origin_browser_on_non_loopback_host_cannot_enter_table(self):
+        origin = "http://poker-peer.test:8999"
+        headers = {"Origin": origin}
+        self.assertEqual(self.client.get(f"{origin}/").status_code, 200)
+        context = self.client.get(f"{origin}/api/admission-context", headers=headers)
+        self.assertEqual(context.status_code, 403)
+        for path, payload in (
+            ("/api/rooms", {"bet_unit": 10}),
+            ("/api/rooms/join", {"room_code": "TEST"}),
+        ):
+            with self.subTest(path=path):
+                response = self.client.post(
+                    f"{origin}{path}", headers=headers, json=payload
+                )
+                self.assertEqual(response.status_code, 403)
+                self.assertEqual(response.json(), {"detail": "origin not allowed"})
+        with self.assertRaises(WebSocketDisconnect) as error:
+            with self.client.websocket_connect(
+                "ws://poker-peer.test:8999/ws", headers=headers
+            ):
+                self.fail("non-loopback browser origin opened gameplay")
+        self.assertEqual(error.exception.code, 1008)
+
     def test_static_mount_rejects_nonasset_paths(self):
         for filename in (
             ".git/config",

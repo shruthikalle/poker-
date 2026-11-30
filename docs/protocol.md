@@ -397,7 +397,9 @@ that seat forfeits and the present seat wins. Authenticated late observers
 can read a terminal snapshot with their own cards. Gameplay cannot resume.
 
 A transport terminal outcome preserves the last engine state and any
-outstanding pot. It creates neither a new hand result nor a payout.
+outstanding unawarded pot. An interrupted, unsettled hand creates no
+hand result, payout or completed-hand summary. Cumulative settlement
+statistics stay at their previous values.
 Hand result, match result, and phase stay distinct. Transport terminal
 messages withhold the opponent's cards.
 
@@ -442,8 +444,8 @@ returns its ordinary 401. Other invalid gameplay credentials use the usual
 unauthorized path. A signed, process-local token format supports the
 distinction without storing retired tokens. New rooms start with fresh
 credentials, admission context, normal blinds, and initial hand and
-revisions. The separate final joint poker-rule and interrupted-pot
-approvals remain pending.
+revisions. Both partners approved the current rules and interrupted-pot
+policy in the [joint decision record](../evidence/final-correctness-audit/requirements-verification.md#joint-review).
 
 
 ## Browser client
