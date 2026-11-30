@@ -18,6 +18,7 @@ from server.connections import QUEUE_CAPACITY, Connection
 from server.fixtures import fixed_deck, fixed_pdf_deck
 from test_action_history import Hand
 from test_coordinator import FakeSocket, action, ready
+from test_pdf_rules import deck_for
 
 PRIVATE_VIEW = {"seat", "own_hole_cards", "legal_actions", "can_ready"}
 SUMMARY_KEYS = {
@@ -117,6 +118,115 @@ class BackpressureTests(unittest.IsolatedAsyncioTestCase):
 
 
 class CombinedTransportTests(unittest.TestCase):
+    def test_paid_river_call_projects_independent_showdown_answers(self):
+        cases = (
+            # A plays A-J-T-9-7 high against B's K-Q-T-9-7.
+            (("2c", "5d", "7h", "9s", "Tc"), ("As", "Jd"), ("Kh", "Qd"), "A"),
+            # B pairs aces as well as the board's eights.
+            (("As", "8d", "8c", "5h", "2s"), ("Kd", "Qd"), ("Ac", "6c"), "B"),
+            # A's trip nines beat B's kings and nines.
+            (("9c", "9d", "Ks", "7h", "2c"), ("9s", "4d"), ("Kd", "Ah"), "A"),
+            # A's 5h–9h straight flush beats B's ace-high flush.
+            (("5h", "6h", "7h", "Kh", "2c"), ("8h", "9h"), ("Ah", "3h"), "A"),
+        )
+        for board, cards_a, cards_b, winner in cases:
+            with (
+                self.subTest(board=board, winner=winner),
+                TestClient(
+                    create_app(RoomManager(deck=deck_for(board, cards_a, cards_b)))
+                ) as client,
+            ):
+                host = client.post("/api/rooms", json={"bet_unit": 10}).json()
+                guest = client.post(
+                    "/api/rooms/join", json={"room_code": host["room_code"]}
+                ).json()
+                with (
+                    client.websocket_connect("/ws") as a,
+                    client.websocket_connect("/ws") as b,
+                ):
+                    for sock, info in ((a, host), (b, guest)):
+                        sock.send_json(
+                            {
+                                "type": "auth",
+                                "protocol": "gameplay.v1",
+                                "token": info["session_token"],
+                            }
+                        )
+                    opening = [
+                        read(sock, revision=1, lifecycle="active") for sock in (a, b)
+                    ]
+                    self.assertEqual(opening[0]["stacks"], {"A": 495, "B": 490})
+                    self.assertEqual(opening[0]["pot"], 15)
+                    steps = (
+                        (a, "call"),
+                        (b, "check"),
+                        (b, "check"),
+                        (a, "check"),
+                        (b, "check"),
+                        (a, "check"),
+                        (b, "bet"),
+                        (a, "call"),
+                    )
+                    for revision, (sock, move) in enumerate(steps, 1):
+                        sock.send_json(
+                            action(f"river-{revision}", revision, move).model_dump()
+                        )
+                        self.assertTrue(sock.receive_json()["accepted"])
+                        frames = [read(peer, revision=revision + 1) for peer in (a, b)]
+                        self.assertEqual(projection(frames[0]), projection(frames[1]))
+                        accounting(frames[0], 1000)
+                        if revision == 7:
+                            self.assertEqual(frames[0]["stacks"], {"A": 490, "B": 470})
+                            self.assertEqual(frames[0]["pot"], 40)
+
+                    view = frames[0]
+                    ending = {
+                        seat: 530 if seat == winner else 470 for seat in ("A", "B")
+                    }
+                    payouts = {seat: 60 if seat == winner else 0 for seat in ("A", "B")}
+                    net = {seat: ending[seat] - 500 for seat in ("A", "B")}
+                    self.assertEqual((view["pot"], view["stacks"]), (0, ending))
+                    self.assertEqual(
+                        view["result"],
+                        {
+                            "kind": "showdown_win",
+                            "winner": winner,
+                            "showdown_hole_cards": {
+                                "A": list(cards_a),
+                                "B": list(cards_b),
+                            },
+                        },
+                    )
+                    self.assertEqual(
+                        view["completed_hands"],
+                        [
+                            {
+                                "hand_id": 1,
+                                "dealer": "A",
+                                "revision": 9,
+                                "street": "river",
+                                "outcome": "showdown",
+                                "winner": winner,
+                                "automatic": False,
+                                "pot": 60,
+                                "payouts": payouts,
+                                "starting_stacks": {"A": 500, "B": 500},
+                                "ending_stacks": ending,
+                                "net": net,
+                                "board": list(board),
+                            }
+                        ],
+                    )
+                    statistics = view["match_statistics"]
+                    self.assertEqual(
+                        (
+                            statistics["completed"],
+                            statistics["net"],
+                            statistics["largest_pot"],
+                        ),
+                        (1, net, 60),
+                    )
+
     def test_wrong_turn_then_known_showdown_and_recovery_in_both_rulesets(self):
         for rules, deck, total, expected in (
             ("pdf", fixed_pdf_deck(), 1000, {"A": 510, "B": 490}),

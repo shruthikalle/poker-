@@ -14,6 +14,9 @@ def play(browser):
     with server("pdf") as base:
         with browser.new_context() as ac, browser.new_context() as bc:
             a, b = ac.new_page(), bc.new_page()
+            b.add_init_script("""globalThis.WebSocket = class extends WebSocket {
+                constructor(url) { super(url); globalThis.fixtureSocket = this; }
+            };""")
             traffic = {"A": observe_wire(a), "B": observe_wire(b)}
             a.goto(base)
             b.goto(base)
@@ -22,11 +25,49 @@ def play(browser):
             a.get_by_role("button", name="Create room").click()
             a.get_by_role("heading", name="Waiting for opponent").wait_for()
             b.get_by_label("Room code").fill(a.locator("#room-code").inner_text())
-            b.get_by_role("button", name="Join room").click()
+            with b.expect_websocket() as guest_connection:
+                b.get_by_role("button", name="Join room").click()
             for page, stack in ((a, 495), (b, 490)):
                 wait_text(page, "#lifecycle", "Hand in play")
                 wait_text(page, "#your-stack", f"{stack} chips")
                 wait_text(page, "#pot", "15 chips")
+                expect(page.locator("#your-cards .face")).to_have_count(2)
+                expect(page.locator("#opponent-cards .face")).to_have_count(0)
+
+            guest_wire = guest_connection.value
+            original = next(
+                frame
+                for frame in reversed(traffic["B"][0])
+                if frame.get("lifecycle") == "active"
+            )
+            with guest_wire.expect_event(
+                "framereceived",
+                predicate=lambda data: json.loads(data).get("type") == "action_ack",
+            ) as rejected:
+                b.evaluate("""() => fixtureSocket.send(JSON.stringify({
+                    type: "action", action_id: "pdf-wrong-turn", hand_id: 1,
+                    expected_revision: 1, action: "fold"
+                }))""")
+            assert json.loads(rejected.value)["error_code"] == "WRONG_TURN"
+            with guest_wire.expect_event(
+                "framereceived",
+                predicate=lambda data: json.loads(data).get("type") == "snapshot",
+            ) as unchanged:
+                b.evaluate(
+                    """() => fixtureSocket.send('{"type":"snapshot_request"}')"""
+                )
+            restored = json.loads(unchanged.value)
+            for field in (
+                "revision",
+                "actor",
+                "pot",
+                "stacks",
+                "board",
+                "action_history",
+                "completed_hands",
+                "match_statistics",
+            ):
+                assert restored[field] == original[field], field
 
             steps = (
                 (a, "Call · 5", 20, 0),
@@ -60,6 +101,17 @@ def play(browser):
                     if frame.get("type") == "snapshot" and frame.get("hand_id") == 1
                 ]
                 assert frames
+                settled = frames[-1]
+                assert settled["result"]["winner"] == "A"
+                assert settled["action_history"][-1]["kind"] == "hand_settled"
+                assert settled["action_history"][-1]["pot"] == 80
+                (summary,) = settled["completed_hands"]
+                assert summary["starting_stacks"] == {"A": 500, "B": 500}
+                assert summary["ending_stacks"] == {"A": 540, "B": 460}
+                assert summary["payouts"] == {"A": 80, "B": 0}
+                assert summary["net"] == {"A": 40, "B": -40}
+                assert settled["match_statistics"]["net"] == summary["net"]
+                assert settled["match_statistics"]["completed"] == 1
                 assert {len(frame["board"]) for frame in frames} >= {0, 3, 4, 5}
                 for frame in frames:
                     assert "deck" not in frame and "burn_cards" not in frame
@@ -74,7 +126,8 @@ def play(browser):
             for page in (a, b):
                 wait_text(page, "#game-title", "Hand 2 · Preflop")
             print(
-                "PDF rules: two browsers, 500-chip stacks, 5/10 blinds, 10/20 wagers, burned board, 540/460 showdown, private cards, rotated next hand"
+                "PDF rules: wrong turn unchanged, private views, 80-chip showdown and"
+                " 540/460 stacks, history and statistics agree, next dealer rotated"
             )
 
 
