@@ -1,5 +1,6 @@
 """Two isolated browsers play the PDF-rule fixture through paid showdown."""
 
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -10,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "browser-interface"
 from browser_smoke import observe_wire, server, wait_text  # noqa: E402
 
 
-def play(browser):
+def play(browser, capture_dir: Path | None = None):
     with server("pdf") as base:
         with browser.new_context() as ac, browser.new_context() as bc:
             a, b = ac.new_page(), bc.new_page()
@@ -121,6 +122,16 @@ def play(browser):
                         encoded = json.dumps(frame)
                         assert all(json.dumps(card) not in encoded for card in hidden)
 
+            if capture_dir is not None:
+                capture_dir.mkdir(parents=True, exist_ok=True)
+                a.screenshot(path=str(capture_dir / "slide-showdown.png"))
+                a.screenshot(
+                    path=str(capture_dir / "seat-a-showdown.png"), full_page=True
+                )
+                b.screenshot(
+                    path=str(capture_dir / "seat-b-showdown.png"), full_page=True
+                )
+
             a.get_by_role("button", name="Ready", exact=True).click()
             b.get_by_role("button", name="Ready", exact=True).click()
             for page in (a, b):
@@ -132,9 +143,12 @@ def play(browser):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--capture-dir", type=Path)
+    args = parser.parse_args()
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
         try:
-            play(browser)
+            play(browser, args.capture_dir)
         finally:
             browser.close()
