@@ -183,6 +183,10 @@ export function readSnapshot(frame, seat) {
   return frame;
 }
 
+export function canCancelRoom(view, connected) {
+  return connected && view?.seat === "A" && ["waiting", "awaiting_players"].includes(view.lifecycle);
+}
+
 export function terminalCommands(view, connected, pending) {
   if (!connected || pending || !view?.room_release) return [];
   const {acknowledged, eligible} = view.room_release;

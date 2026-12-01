@@ -6,7 +6,11 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from threading import Barrier
 
-from poker.rooms import RoomManager
+from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
+
+from poker.rooms import AdmissionExpired, RoomManager
+from poker.server import create_app
 from server.clock import SECOND
 from server.connections import ROOM_RETIRED_CLOSE, Connection
 from server.coordinator import GameCoordinator
@@ -215,6 +219,164 @@ class PolicyTests(unittest.TestCase):
         self.assertFalse(table.game._accepted or table.game._rejected)
         table.game.tick(fresh.generation)
         self.assertEqual(table.rooms.snapshot().revision, 2)
+
+
+class CancellationTests(unittest.TestCase):
+    def test_host_retires_waiting_room_and_rejects_duplicate_and_old_credentials(self):
+        table = Table()
+        context = table.rooms.admission_context()
+        key = f"{context}.{'a' * 64}"
+        host = table.rooms.admit_once(
+            key, ("create", 10), lambda: table.rooms.create(10), context=context
+        )
+        original = table.connect(host)
+        current = table.connect(host)
+        self.assertEqual(original.close_code, 4000)
+        table.game.cancel_room("A", original)
+        self.assertIsNotNone(table.rooms.snapshot())
+        table.game.cancel_room("A", current)
+        table.game.cancel_room("A", current)
+        self.assertIsNone(table.rooms.snapshot())
+        self.assertEqual(table.rooms.generation, 1)
+        self.assertEqual(current.close_code, ROOM_RETIRED_CLOSE)
+        self.assertTrue(table.rooms.is_retired_token(host.session_token))
+        self.assertFalse(table.game._connections.active())
+        self.assertFalse(table.rooms._admissions)
+        self.assertFalse(table.game._accepted or table.game._rejected)
+        self.assertIsNone(table.game._timing.next_deadline)
+        with self.assertRaises(AdmissionExpired):
+            table.rooms.admit_once(
+                key, ("create", 10), lambda: table.rooms.create(10), context=context
+            )
+        fresh = table.play()
+        table.game.cancel_room("A", current)
+        self.assertIs(table.rooms.snapshot(), fresh)
+        self.assertIsNone(table.game.attach(host.session_token, Connection(None, True)))
+        self.assertNotEqual(table.host.room_code, host.room_code)
+        self.assertNotEqual(table.host.session_token, host.session_token)
+        self.assertEqual(
+            [event.kind for event in fresh.action_history],
+            ["hand_started", "blind_posted", "blind_posted"],
+        )
+        self.assertFalse(fresh.match_archive.hands)
+        self.assertEqual(fresh.match_archive.statistics()["completed"], 0)
+
+    def test_guest_cannot_cancel_before_activation_and_host_cannot_cancel_after(self):
+        table = Table()
+        table.host = table.rooms.create(10)
+        table.guest = table.game.admit(table.rooms.join, table.host.room_code)
+        table.b = table.connect(table.guest)
+        room = table.rooms.snapshot()
+        table.game.cancel_room("B", table.b)
+        self.assertEqual(table.frames("B")[-1]["code"], "ROOM_CANCEL_FORBIDDEN")
+        self.assertIs(table.rooms.snapshot(), room)
+        table.a = table.connect(table.host)
+        for lifecycle in ("active", "paused", "complete"):
+            with self.subTest(lifecycle=lifecycle):
+                self.assertEqual(table.frames()[-1]["lifecycle"], lifecycle)
+                room = table.rooms.snapshot()
+                table.game.cancel_room("A", table.a)
+                self.assertEqual(table.frames()[-1]["code"], "ROOM_ALREADY_ACTIVATED")
+                self.assertIs(table.rooms.snapshot(), room)
+                if lifecycle == "active":
+                    table.game.detach("B", table.b)
+                elif lifecycle == "paused":
+                    table.clock.advance_to(20 * SECOND)
+                    table.game.tick()
+
+    def test_cancellation_racing_guest_activation_has_one_serialized_outcome(self):
+        for _ in range(16):
+            table = Table()
+            table.host = table.rooms.create(10)
+            table.guest = table.game.admit(table.rooms.join, table.host.room_code)
+            table.a = table.connect(table.host)
+            original = table.rooms.snapshot()
+            guest = Connection(None, True)
+            barrier = Barrier(2)
+
+            def activate():
+                barrier.wait(timeout=2)
+                return table.game.attach(table.guest.session_token, guest)
+
+            def cancel():
+                barrier.wait(timeout=2)
+                table.game.cancel_room("A", table.a)
+
+            with ThreadPoolExecutor(max_workers=2) as threads:
+                attached = threads.submit(activate)
+                finished = threads.submit(cancel)
+                finished.result()
+                seat = attached.result()
+            if seat is None:
+                self.assertIsNone(table.rooms.snapshot())
+                self.assertEqual(table.rooms.generation, 1)
+                self.assertEqual(table.a.close_code, ROOM_RETIRED_CLOSE)
+                self.assertTrue(table.rooms.is_retired_token(table.guest.session_token))
+            else:
+                self.assertEqual(seat, "B")
+                self.assertIs(table.rooms.snapshot(), original)
+                self.assertEqual(table.rooms.generation, 0)
+                self.assertTrue(table.game._timing.activated)
+                self.assertEqual(table.frames()[-1]["code"], "ROOM_ALREADY_ACTIVATED")
+
+    def test_wire_cancel_rejects_unverified_requests_and_retires_all_observers(self):
+        with TestClient(create_app()) as client:
+            host = client.post("/api/rooms", json={"bet_unit": 10}).json()
+            guest = client.post(
+                "/api/rooms/join", json={"room_code": host["room_code"]}
+            ).json()
+            with client.websocket_connect("/ws") as socket:
+                socket.send_json({"type": "cancel_room"})
+                with self.assertRaises(WebSocketDisconnect) as rejected:
+                    socket.receive_json()
+                self.assertEqual(rejected.exception.code, 1008)
+            with client.websocket_connect("/ws") as socket:
+                socket.send_json(
+                    {"type": "auth", "token": "invalid", "protocol": "gameplay.v1"}
+                )
+                self.assertEqual(socket.receive_json()["code"], "UNAUTHORIZED")
+            with (
+                client.websocket_connect("/ws") as lobby,
+                client.websocket_connect("/ws") as observer,
+                client.websocket_connect("/ws") as gameplay,
+            ):
+                lobby.send_json({"type": "auth", "token": guest["session_token"]})
+                self.assertEqual(lobby.receive_json()["type"], "lobby")
+                lobby.send_json({"type": "cancel_room"})
+                self.assertEqual(lobby.receive_json()["code"], "NOT_READY")
+                observer.send_json(
+                    {"type": "authenticate", "session_token": guest["session_token"]}
+                )
+                self.assertEqual(observer.receive_json()["type"], "room_status")
+                gameplay.send_json(
+                    {
+                        "type": "auth",
+                        "protocol": "gameplay.v1",
+                        "token": host["session_token"],
+                    }
+                )
+                self.assertEqual(
+                    gameplay.receive_json()["lifecycle"], "awaiting_players"
+                )
+                self.assertEqual(lobby.receive_json()["type"], "lobby")
+                gameplay.send_json({"type": "cancel_room", "seat": "B"})
+                self.assertEqual(gameplay.receive_json()["code"], "INVALID_MESSAGE")
+                gameplay.send_json({"type": "cancel_room"})
+                for socket in (gameplay, lobby, observer):
+                    with self.assertRaises(WebSocketDisconnect) as retired:
+                        socket.receive_json()
+                    self.assertEqual(retired.exception.code, ROOM_RETIRED_CLOSE)
+            with client.websocket_connect("/ws") as old_guest:
+                old_guest.send_json(
+                    {
+                        "type": "auth",
+                        "protocol": "gameplay.v1",
+                        "token": guest["session_token"],
+                    }
+                )
+                with self.assertRaises(WebSocketDisconnect) as retired:
+                    old_guest.receive_json()
+                self.assertEqual(retired.exception.code, ROOM_RETIRED_CLOSE)
 
 
 class CleanupTests(unittest.IsolatedAsyncioTestCase):

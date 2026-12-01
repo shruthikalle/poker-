@@ -62,14 +62,13 @@ def restart(browser):
             wait_text(a, "#lifecycle", "Hand in play")
         with server("showdown", urlsplit(base).port):
             for page in (a, b):
-                wait_text(page, "#connection-label", "Session expired")
                 expect(page.locator("#notice")).to_contain_text("no longer valid")
                 expect(page.locator("#turn-clock")).to_be_hidden()
-                page.get_by_role("button", name="Leave table", exact=True).click()
-                page.get_by_role("dialog").get_by_role(
-                    "button", name="Leave table"
-                ).click()
                 expect(page.get_by_role("button", name="Create room")).to_be_visible()
+                expect(page.get_by_role("button", name="Resume table")).to_be_hidden()
+                assert page.evaluate(
+                    "sessionStorage.getItem('heads-up-session-v1') === null"
+                )
             assert "POST" not in posts
         print(
             "restart: both sessions invalidated; neither browser reserved a new seat",

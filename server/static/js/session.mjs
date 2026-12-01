@@ -11,12 +11,13 @@ export function restore(storage) {
       return {
         session: {seat, room_code, session_token, bet_unit},
         pending: readPending(data.wire),
+        inLobby: data.inLobby === true,
       };
     }
   } catch {
     // Storage can be unavailable or hold an obsolete entry.
   }
-  return {session: null, pending: null};
+  return {session: null, pending: null, inLobby: false};
 }
 
 export function newAdmission(kind, input, crypto = globalThis.crypto, context = null) {
@@ -39,9 +40,9 @@ export function restoreAdmission(storage) {
   return null;
 }
 
-export function persist(storage, session, pending, admission = null) {
+export function persist(storage, session, pending, admission = null, inLobby = false) {
   try {
-    if (session) storage.setItem(KEY, JSON.stringify({session, wire: pending?.wire ?? null}));
+    if (session) storage.setItem(KEY, JSON.stringify({session, wire: pending?.wire ?? null, inLobby}));
     else if (admission) storage.setItem(KEY, JSON.stringify({admission}));
     else storage.removeItem(KEY);
     return true;

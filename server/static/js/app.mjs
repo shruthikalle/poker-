@@ -1,7 +1,7 @@
 import {admissionContext, admit, AdmissionRejected, commandWatchdog, GameplayConnection} from "./network.mjs";
 import {newAdmission, persist, restore, restoreAdmission} from "./session.mjs";
 import {
-  acceptsSnapshot, acknowledge, offeredMoves, readAck, readPending, readSnapshot,
+  acceptsSnapshot, acknowledge, canCancelRoom, offeredMoves, readAck, readPending, readSnapshot,
   remainingMs, settleSnapshot, terminalCommands, validUnit, wagerPayment, wireCommand,
 } from "./state.mjs";
 import {byId, renderTable, renderTimers} from "./render.mjs";
@@ -10,7 +10,7 @@ const storage = (() => {
   try { return window.sessionStorage; } catch { return null; }
 })();
 const state = {...restore(storage), snapshot: null, sampledAt: 0, status: "idle",
-  recovering: false, notice: "", terminalPending: null};
+  recovering: false, notice: "", roomPending: null};
 let admission = state.session ? null : restoreAdmission(storage);
 let link;
 let admissionPending = false;
@@ -21,6 +21,7 @@ let lastReleasePoll = -Infinity;
 let lastTouch = null;
 let tableRules = "legacy";
 let wagerDraft = null;
+let exitRequest = null;
 const watchdog = commandWatchdog(() => {
   if (recoveryAttempts >= 2) {
     state.notice = "The server still has not confirmed the latest state. Reconnect to check it.";
@@ -30,9 +31,9 @@ const watchdog = commandWatchdog(() => {
   recoveryAttempts++;
   link.retryManually();
 });
-const terminalWatchdog = commandWatchdog(() => {
-  if (!state.terminalPending) return;
-  state.terminalPending = null;
+const roomWatchdog = commandWatchdog(() => {
+  if (!state.roomPending) return;
+  state.roomPending = null;
   state.notice = "The server did not confirm the request. Checking the current session.";
   link.retryManually();
   draw();
@@ -50,10 +51,12 @@ const errors = {
   NOT_READY: "Wait until both players are connected.",
   ROOM_NOT_TERMINAL: "Only a completed match can be released.",
   RELEASE_NOT_ELIGIBLE: "Room release is not available yet.",
+  ROOM_CANCEL_FORBIDDEN: "Only the host can cancel this room.",
+  ROOM_ALREADY_ACTIVATED: "This room has already started. It can be released after the match ends.",
 };
 
 function save() {
-  if (!persist(storage, state.session, state.pending, admission) && state.session && !state.notice) {
+  if (!persist(storage, state.session, state.pending, admission, state.inLobby) && state.session && !state.notice) {
     state.notice = "Refresh recovery is unavailable in this tab.";
   }
 }
@@ -80,8 +83,15 @@ function draw() {
       result.textContent !== previousResult) {
     result.focus({preventScroll: true});
   }
-  byId("admission-forms").hidden = Boolean(admission);
+  byId("reserved-seat").hidden = !state.inLobby;
+  byId("admission-forms").hidden = Boolean(admission) || state.inLobby;
   byId("admission-recovery").hidden = !admission;
+  const cancelRoom = byId("cancel-room");
+  cancelRoom.hidden = !canCancelRoom(state.snapshot, state.status === "connected");
+  cancelRoom.disabled = Boolean(state.roomPending);
+  if (focused === cancelRoom && (cancelRoom.hidden || cancelRoom.disabled)) {
+    byId("game-title").focus({preventScroll: true});
+  }
   for (const button of byId("admission-forms").querySelectorAll("button[type=submit]")) {
     button.disabled = admissionPending;
   }
@@ -151,9 +161,9 @@ function receive(frame) {
     state.snapshot = incoming;
     state.sampledAt = performance.now();
     state.recovering = false;
-    if (state.terminalPending === "acknowledge_result" && incoming.room_release?.acknowledged[incoming.seat]) {
-      state.terminalPending = null;
-      terminalWatchdog.clear();
+    if (state.roomPending === "acknowledge_result" && incoming.room_release?.acknowledged[incoming.seat]) {
+      state.roomPending = null;
+      roomWatchdog.clear();
     }
     const {pending, expired} = settleSnapshot(state.pending, incoming);
     if (pending !== state.pending) {
@@ -179,9 +189,9 @@ function receive(frame) {
     if (!state.pending && !state.recovering) finishRecovery();
     draw();
   } else if (frame?.type === "error" && typeof frame.code === "string") {
-    if (["ROOM_NOT_TERMINAL", "RELEASE_NOT_ELIGIBLE"].includes(frame.code)) {
-      terminalWatchdog.clear();
-      state.terminalPending = null;
+    if (["ROOM_NOT_TERMINAL", "RELEASE_NOT_ELIGIBLE", "ROOM_CANCEL_FORBIDDEN", "ROOM_ALREADY_ACTIVATED"].includes(frame.code)) {
+      roomWatchdog.clear();
+      state.roomPending = null;
     }
     // A protocol error does not identify a pending command. Keep its original payload.
     state.notice = errors[frame.code] ?? "The server rejected the message.";
@@ -199,14 +209,18 @@ function connect() {
     onStatus(status) {
       if (link !== connection) return;
       if (status === "retired") {
-        returnToLobby("The completed room was released. You can create or join a new room.");
+        returnToLobby({notice: "The room was released or canceled. You can create or join a new room."});
+        return;
+      }
+      if (status === "unauthorized") {
+        returnToLobby({notice: "This session is no longer valid. You can create or join a room."});
         return;
       }
       state.status = status;
       if (status !== "connected") watchdog.clear();
-      if (["replaced", "unauthorized"].includes(status)) {
-        terminalWatchdog.clear();
-        state.terminalPending = null;
+      if (status === "replaced") {
+        roomWatchdog.clear();
+        state.roomPending = null;
       }
       draw();
     },
@@ -217,12 +231,19 @@ function connect() {
   else link.connect();
 }
 
-function requestTerminal(type) {
-  if (!terminalCommands(state.snapshot, state.status === "connected", state.terminalPending).includes(type)) return;
+function requestRoomCommand(type) {
+  if (state.roomPending) return;
+  if (type === "cancel_room") {
+    if (!canCancelRoom(state.snapshot, state.status === "connected")) {
+      state.notice = "Room cancellation is unavailable. Check the current table.";
+      draw();
+      return;
+    }
+  } else if (!terminalCommands(state.snapshot, state.status === "connected", null).includes(type)) return;
   state.notice = "";
-  state.terminalPending = type;
-  if (link.send({type})) terminalWatchdog.arm();
-  else state.terminalPending = null;
+  state.roomPending = type;
+  if (link.send({type})) roomWatchdog.arm();
+  else state.roomPending = null;
   draw();
 }
 
@@ -326,8 +347,8 @@ async function confirmAdmission() {
 byId("retry-admission").addEventListener("click", confirmAdmission);
 byId("create-form").addEventListener("submit", event => submitAdmission(event, "create"));
 byId("join-form").addEventListener("submit", event => submitAdmission(event, "join"));
-byId("acknowledge-result").addEventListener("click", () => requestTerminal("acknowledge_result"));
-byId("release-room").addEventListener("click", () => requestTerminal("release_room"));
+byId("acknowledge-result").addEventListener("click", () => requestRoomCommand("acknowledge_result"));
+byId("release-room").addEventListener("click", () => requestRoomCommand("release_room"));
 for (const id of ["bet-unit", "room-input"]) {
   byId(id).addEventListener("input", () => {
     if (invalidAdmissionField !== id) return;
@@ -413,12 +434,13 @@ byId("wager-confirm").addEventListener("click", () => {
 });
 byId("copy-code").addEventListener("click", async () => {
   const session = state.session;
+  const connection = link;
   try {
     await navigator.clipboard.writeText(session.room_code);
-    if (state.session !== session) return;
+    if (link !== connection) return;
     state.notice = "Room code copied.";
   } catch {
-    if (state.session !== session) return;
+    if (link !== connection) return;
     const range = document.createRange();
     range.selectNodeContents(byId("room-code"));
     const selection = window.getSelection();
@@ -440,22 +462,50 @@ byId("reconnect").addEventListener("click", event => {
   if (returnFocus) byId("game-title").focus();
 });
 const dialog = byId("leave-dialog");
-byId("leave").addEventListener("click", () => {
+function confirmExit(cancelRoom) {
+  exitRequest = {connection: link, cancelRoom};
+  byId("leave-title").textContent = cancelRoom ? "Cancel this unused room?" : "Return to the lobby?";
+  byId("confirm-exit").textContent = cancelRoom ? "Cancel room" : "Leave table";
+  byId("leave-detail").textContent = cancelRoom
+    ? "Canceling frees the room and invalidates both seats. It is available only before gameplay starts."
+    : state.snapshot?.match_result
+      ? "Your seat stays saved in this tab. Resume to acknowledge the result or release the completed room."
+      : "Your seat stays saved in this tab and the room may remain reserved. Leaving a live match starts your disconnect grace period and may result in a forfeit.";
   dialog.returnValue = "stay";
   dialog.showModal();
+}
+byId("leave").addEventListener("click", () => confirmExit(false));
+byId("cancel-room").addEventListener("click", () => confirmExit(true));
+dialog.addEventListener("cancel", () => { exitRequest = null; });
+dialog.querySelector("form").addEventListener("submit", event => {
+  const request = exitRequest;
+  exitRequest = null;
+  if (event.submitter?.value !== "confirm") return;
+  event.preventDefault();
+  dialog.close();
+  if (!request || link !== request.connection) return;
+  if (request.cancelRoom) requestRoomCommand("cancel_room");
+  else returnToLobby({preserve: true});
 });
-dialog.addEventListener("close", () => {
-  if (dialog.returnValue === "leave" && state.session) returnToLobby();
+byId("resume-table").addEventListener("click", () => {
+  if (!state.session || !state.inLobby) return;
+  state.inLobby = false;
+  state.notice = "";
+  save();
+  connect();
+  byId("game-title").focus();
 });
-function returnToLobby(notice = "") {
+function returnToLobby({preserve = false, notice = ""} = {}) {
   lastTouch = null;
   lastReleasePoll = -Infinity;
   finishRecovery();
-  terminalWatchdog.clear();
+  roomWatchdog.clear();
+  exitRequest = null;
   admission = null;
   invalidAdmissionField = null;
-  Object.assign(state, {session: null, pending: null, snapshot: null, sampledAt: 0, status: "idle",
-    recovering: false, terminalPending: null, notice});
+  if (!preserve) Object.assign(state, {session: null, pending: null});
+  Object.assign(state, {inLobby: preserve, snapshot: null, sampledAt: 0, status: "idle",
+    recovering: false, roomPending: null, notice});
   save();
   const previous = link;
   link = null;
@@ -479,5 +529,5 @@ window.addEventListener("pagehide", () => link?.setAvailable("page", false));
 window.addEventListener("pageshow", event => {
   if (event.persisted) link?.setAvailable("page", true);
 });
-if (state.session) connect();
+if (state.session && !state.inLobby) connect();
 else draw();

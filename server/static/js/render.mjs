@@ -7,11 +7,10 @@ const streets = {preflop: "Preflop", flop: "Flop", turn: "Turn", river: "River",
 const connectionLabels = {
   idle: "Disconnected", connecting: "Connecting", authenticating: "Authenticating",
   connected: "Connected", reconnecting: "Reconnecting", replaced: "Session replaced",
-  unauthorized: "Session expired", offline: "Offline", protocol: "Synchronization unavailable",
+  offline: "Offline", protocol: "Synchronization unavailable",
 };
 const connectionNotices = {
   replaced: "This seat is open in another tab. Reconnect here only if you want to take it back.",
-  unauthorized: "This session is no longer valid. Leave the table to start again.",
 };
 const lifecycleLabels = {
   waiting: "Waiting room", awaiting_players: "Table forming", active: "Hand in play",
@@ -231,7 +230,8 @@ function renderMatchHistory(view, status) {
 }
 
 export function renderTable(state) {
-  const {session, snapshot: view, status, pending, recovering} = state;
+  const {snapshot: view, status, pending, recovering} = state;
+  const session = state.inLobby ? null : state.session;
   renderHistory(session ? view : null, status);
   renderMatchHistory(session ? view : null, status);
   byId("landing").hidden = Boolean(session);
@@ -273,7 +273,7 @@ export function renderTable(state) {
     waiting.querySelector("h2").textContent = waitingForOpponent ? "Waiting for opponent" : connectionLabels[status];
     waiting.querySelector("p").textContent = waitingForOpponent
       ? "Share the room code. On this device, join from a separately opened tab or browser profile. The first turn starts when both players connect."
-      : status === "unauthorized" ? "Leave this table to clear the expired session." : "Room status will update when this seat reconnects.";
+      : "Room status will update when this seat reconnects.";
     text("announcements", waitingForOpponent ? "Waiting for opponent." : "");
     return;
   }
@@ -347,12 +347,12 @@ export function renderTable(state) {
   const release = view.room_release;
   byId("room-release").hidden = !release;
   if (release) {
-    const allowed = terminalCommands(view, status === "connected", state.terminalPending);
+    const allowed = terminalCommands(view, status === "connected", state.roomPending);
     byId("acknowledge-result").disabled = !allowed.includes("acknowledge_result");
     byId("release-room").disabled = !allowed.includes("release_room");
     const mine = release.acknowledged[view.seat] ? "You acknowledged." : "Acknowledge to confirm you saw the result.";
     const theirs = release.acknowledged[opponent] ? "Opponent acknowledged." : "Opponent acknowledgment pending.";
-    const availability = state.terminalPending === "release_room" ? "Confirming room release…" :
+    const availability = state.roomPending === "release_room" ? "Confirming room release…" :
       status !== "connected" ? "Reconnect to use the room controls." :
         release.eligible ? "The room can be released." : "Room release is unavailable.";
     text("release-status", `${mine} ${theirs} ${availability}`);

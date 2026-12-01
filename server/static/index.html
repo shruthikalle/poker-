@@ -30,6 +30,11 @@
         <p id="recovery-detail"></p>
         <button id="retry-admission" class="primary" type="button">Retry admission</button>
       </section>
+      <section id="reserved-seat" class="panel" aria-labelledby="reserved-title" hidden>
+        <h2 id="reserved-title">Your saved seat</h2>
+        <p>Returning to the lobby disconnects you and can leave the room reserved. Resume to check your seat and return to the same table.</p>
+        <button id="resume-table" class="primary" type="button">Resume table</button>
+      </section>
       <div id="admission-forms" class="admission">
         <form id="create-form" class="panel">
           <h2>Create a room</h2>
@@ -56,6 +61,7 @@
         <div><p class="eyebrow" id="game-meta"></p><h1 id="game-title" tabindex="-1">Private table</h1></div>
         <div class="session-tools">
           <div class="room-id"><span>Room code</span><code id="room-code"></code><button id="copy-code" type="button">Copy</button></div>
+          <button id="cancel-room" class="quiet" type="button" hidden>Cancel room</button>
           <button id="leave" class="quiet" type="button">Leave table</button>
         </div>
       </div>
@@ -154,8 +160,8 @@
     <dialog id="leave-dialog" aria-labelledby="leave-title">
       <form method="dialog">
         <h2 id="leave-title">Leave this table?</h2>
-        <p>Leaving a live match starts your disconnect grace period and may result in a forfeit. This tab will clear its saved seat.</p>
-        <div class="dialog-actions"><button value="stay" autofocus>Stay</button><button value="leave">Leave table</button></div>
+        <p id="leave-detail"></p>
+        <div class="dialog-actions"><button value="stay" autofocus>Stay</button><button id="confirm-exit" value="confirm">Leave table</button></div>
       </form>
     </dialog>
   </main>

@@ -39,3 +39,14 @@ from the gameplay socket.
 The approved terminal release policy explains the last server result. The
 browser defect is losing the credentials that let either player return and
 use that policy.
+
+## Approved correction
+
+On November 30, 2026, Deepthi Morusupalli and Srishruthik Alle each approved
+resumable lobby exit and authenticated host cancellation. The tab preserves
+its own seat across lobby refreshes and clears it on authoritative retirement
+or invalidation. The current host can cancel only before gameplay has ever
+activated. Cancellation uses the same locked, generation-safe retirement as
+terminal release. Active disconnect, forfeits, terminal acknowledgment and
+release, interrupted pots, and poker settlement retain their existing rules.
+This policy approval precedes review of the exact corrected revision.

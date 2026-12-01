@@ -38,8 +38,9 @@ strings. The coordinator uses `apply_action` for betting and Ready. In `stack_pe
 ## Implemented transport
 
 Run one Uvicorn worker and one app instance. The process holds at most one
-room. An eligible terminal room stays allocated until explicit release
-or process exit. Separate factory calls provide isolated state for tests.
+room. The host can cancel before gameplay activates. A terminal room stays
+allocated until an eligible seat explicitly releases it or the process
+exits. Separate factory calls provide isolated state for tests.
 
 | Request | Success |
 | --- | --- |
@@ -419,6 +420,17 @@ or paused turns. Nanoseconds are internal. Wire time is ceiling-rounded
 remaining milliseconds, without process-local timestamps. Timing tests
 use a manual clock and the live smoke fixture uses shorter durations.
 
+### Canceling an unused room
+
+Seat A may send the exact object `{"type":"cancel_room"}` on its current
+authenticated gameplay socket. Cancellation and initial gameplay activation
+are serialized under the room lock. Seat B receives
+`ROOM_CANCEL_FORBIDDEN`. Activation permanently bars cancellation for that
+generation and a current host request then receives `ROOM_ALREADY_ACTIVATED`.
+Commands from replaced or retired connections have no authority. Successful
+cancellation uses the same retirement and generation fencing as completed
+room release.
+
 ### Terminal room release
 
 The current authenticated gameplay socket may send the exact object
@@ -491,8 +503,11 @@ Snapshots and cards stay out of storage. Browser developer tools and
 same-origin scripts can read the credentials, and a duplicated tab may
 inherit them.
 When replaced, the tab stops automatic reconnect attempts. A manual
-reconnect is an explicit choice to reclaim that seat. Leaving clears the
-saved session and can trigger ordinary disconnect expiry.
+reconnect is an explicit choice to reclaim that seat. **Leave table**
+disconnects, saves lobby mode across refreshes, and can trigger ordinary
+disconnect expiry. The room can remain reserved. **Resume table** uses the
+original seat token on a new gameplay connection. It sends no admission
+request. While in the lobby the tab does not reconnect, including on refresh.
 
 Each seat's tab sends at most one unresolved mutation at a time. A success
 acknowledgment waits for a snapshot at or beyond its outcome revision.
@@ -517,7 +532,9 @@ fresh authenticated snapshot before acknowledgment or release is
 enabled. A retirement close ends retries and clears the saved session.
 Browser network and page events are
 hints. They never confer authority or reclaim an explicitly replaced
-seat. Invalid sessions stop retrying and require leaving the old session.
+seat. An authoritative invalid-session response clears the saved seat and
+returns the tab to the lobby. A disconnected lobby tab discovers retirement
+or invalidation the next time the player explicitly resumes.
 
 On page hide the browser suspends its connection and disables local
 authority. A history reload uses tab storage. A cached return keeps
@@ -540,9 +557,11 @@ one acknowledgment is present and the estimate reaches zero. Only the
 server sample enables the Release control. A 4.5-second response timeout
 checks the same session on a new socket without resending the release.
 If the first close was lost or the tab refreshed, the new handshake
-detects retirement. Confirmed retirement clears only this app's tab
-entry and table view and restores focus to the lobby heading. A player
-must take a new action to send another create or join request.
+detects retirement. Cancellation uses the same confirmation path. Confirmed
+retirement clears only this app's tab entry and table view and restores
+focus to the lobby heading. Leaving a terminal view preserves the saved seat
+and does not acknowledge or release the room. A player must take a new
+action to send another create or join request.
 
 This local educational app gates cards and credentials by seat and uses
 only local browser assets. It assumes a trusted machine, browser, and

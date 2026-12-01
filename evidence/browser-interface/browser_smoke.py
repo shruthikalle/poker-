@@ -483,12 +483,10 @@ def check_errors(browser, base):
         page.route_web_socket("**/ws", invalid_auth)
         page.reload()
         page.get_by_role("button", name="Retry admission").click()
-        wait_text(page, "#connection-label", "Session expired")
+        expect(page.locator("#notice")).to_contain_text("no longer valid")
         expect(page.get_by_role("button", name="Reconnect", exact=True)).to_be_hidden()
-        page.get_by_role("button", name="Leave table", exact=True).click()
-        page.get_by_role("dialog").get_by_role(
-            "button", name="Leave table", exact=True
-        ).click()
+        expect(page.get_by_role("button", name="Resume table")).to_be_hidden()
+        assert page.evaluate("sessionStorage.getItem('heads-up-session-v1') === null")
         expect(page.get_by_role("heading", name="Create a room")).to_be_visible()
         page.get_by_role("button", name="Create room").click()
         expect(page.locator("#notice")).to_contain_text("An active room already exists")

@@ -3,7 +3,7 @@ import {test} from "node:test";
 import {commandWatchdog, GameplayConnection, reconnectDelay, socketURL} from "../../server/static/js/network.mjs";
 import {newAdmission, persist, restore, restoreAdmission} from "../../server/static/js/session.mjs";
 import {
-  acceptsSnapshot, acknowledge, actionLabel, decode, offeredMoves, readAck,
+  acceptsSnapshot, acknowledge, actionLabel, canCancelRoom, decode, offeredMoves, readAck,
   readPending, readSnapshot, remainingMs, settleSnapshot, terminalCommands, wagerPayment, wireCommand,
 } from "../../server/static/js/state.mjs";
 
@@ -202,9 +202,36 @@ test("session storage retains only seat metadata and exact unresolved payload", 
   const session = {seat: "A", room_code: "room", session_token: "fixture-token", bet_unit: 10};
   const pending = readPending(JSON.stringify(wireCommand("call", snapshot(), "id")));
   assert.ok(persist(storage, session, pending));
-  assert.deepEqual(restore(storage), {session, pending});
+  assert.deepEqual(restore(storage), {session, pending, inLobby: false});
   assert.ok(persist(storage, null, null));
-  assert.deepEqual(restore(storage), {session: null, pending: null});
+  assert.deepEqual(restore(storage), {session: null, pending: null, inLobby: false});
+});
+
+test("lobby refresh preserves the original seat and unresolved action until authority is cleared", () => {
+  const session = {seat: "B", room_code: "room", session_token: "fixture-token", bet_unit: 10};
+  const pending = readPending(JSON.stringify(wireCommand("ready", snapshot(), "ready-id")));
+  let value = JSON.stringify({session, wire: pending.wire});
+  const storage = {getItem: () => value, setItem: (_, next) => { value = next; },
+    removeItem: () => { value = null; }};
+  assert.deepEqual(restore(storage), {session, pending, inLobby: false});
+  assert.ok(persist(storage, session, pending, null, true));
+  assert.deepEqual(restore(storage), {session, pending, inLobby: true});
+  assert.ok(persist(storage, session, pending));
+  assert.deepEqual(restore(storage), {session, pending, inLobby: false});
+  assert.ok(persist(storage, null, null));
+  assert.equal(value, null);
+  assert.deepEqual(restore(storage), {session: null, pending: null, inLobby: false});
+});
+
+test("only a connected host can request cancellation before activation", () => {
+  const forming = snapshot({lifecycle: "awaiting_players"});
+  assert.equal(canCancelRoom(forming, true), true);
+  assert.equal(canCancelRoom({...forming, lifecycle: "waiting"}, true), true);
+  assert.equal(canCancelRoom(forming, false), false);
+  assert.equal(canCancelRoom({...forming, seat: "B"}, true), false);
+  for (const lifecycle of ["active", "paused", "between_hands", "complete"]) {
+    assert.equal(canCancelRoom({...forming, lifecycle}, true), false);
+  }
 });
 
 test("admission persistence recovers the exact operation and replaces it with seat identity", () => {
@@ -215,12 +242,12 @@ test("admission persistence recovers the exact operation and replaces it with se
   assert.notEqual(intent.key, newAdmission("join", "ROOM42").key);
   assert.equal(persist(storage, null, null, intent), true);
   assert.deepEqual(restoreAdmission(storage), intent);
-  assert.deepEqual(restore(storage), {session: null, pending: null});
+  assert.deepEqual(restore(storage), {session: null, pending: null, inLobby: false});
   const seat = {seat: "B", room_code: "ROOM42", bet_unit: 10, session_token: "fixture-token"};
   assert.equal(persist(storage, seat, null), true);
   assert.equal(restoreAdmission(storage), null);
   assert.equal(stored.includes(intent.key), false);
-  assert.deepEqual(restore(storage), {session: seat, pending: null});
+  assert.deepEqual(restore(storage), {session: seat, pending: null, inLobby: false});
 });
 
 test("monotonic sampling handles delays, pause, resume, and zero clamp", () => {

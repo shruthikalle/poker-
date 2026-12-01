@@ -201,6 +201,8 @@ async def _lobby_socket(
                 coordinator.reply(seat, connection, {"type": "pong"})
             elif gameplay and message == {"type": "snapshot_request"}:
                 coordinator.snapshot(seat, connection)
+            elif gameplay and message == {"type": "cancel_room"}:
+                coordinator.cancel_room(seat, connection)
             elif gameplay and message in (
                 {"type": "acknowledge_result"},
                 {"type": "release_room"},

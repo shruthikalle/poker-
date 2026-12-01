@@ -170,6 +170,26 @@ class GameCoordinator:
     def is_retired_token(self, token: str) -> bool:
         return self._rooms.is_retired_token(token)
 
+    def cancel_room(self, seat: Player, connection: Connection) -> None:
+        with self._rooms.synchronized():
+            if not connection.gameplay or not self._is_current(seat, connection):
+                return
+            now = self._clock.now_ns()
+            self._reconcile(now)
+            if not self._is_current(seat, connection):
+                self._sync_presence(now)
+                return
+            if seat != "A":
+                connection.offer({"type": "error", "code": "ROOM_CANCEL_FORBIDDEN"})
+            elif self._timing.activated or self._timing.result is not None:
+                connection.offer({"type": "error", "code": "ROOM_ALREADY_ACTIVATED"})
+            else:
+                room = self._rooms.snapshot()
+                assert room is not None
+                self._retire(room)
+                return
+            self._sync_presence(now)
+
     def terminal_command(
         self, seat: Player, connection: Connection, *, release: bool
     ) -> None:
@@ -197,13 +217,17 @@ class GameCoordinator:
                 connection.offer({"type": "error", "code": "RELEASE_NOT_ELIGIBLE"})
                 connection.offer(self._view(room, seat, now))
             else:
-                self._rooms.retire(room)
-                self._connections.retire()
-                self._retired.set()
-                self._retired = asyncio.Event()
-                self._accepted.clear()
-                self._rejected.clear()
-                self._set_timing(Timing())
+                self._retire(room)
+
+    def _retire(self, room: Room) -> None:
+        """Revoke the current room under the lock. Socket tasks handle closes."""
+        self._rooms.retire(room)
+        self._connections.retire()
+        self._retired.set()
+        self._retired = asyncio.Event()
+        self._accepted.clear()
+        self._rejected.clear()
+        self._set_timing(Timing())
 
     def _view(self, room: Room, seat: Player, now: int) -> dict[str, object]:
         return player_view(room, seat, room.revision, self._timing, now)
