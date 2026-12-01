@@ -92,15 +92,15 @@ CASES = (
     ),
     (
         "skip_board_burn",
-        (('burn = 1 if state.ruleset == "pdf" else 0', "burn = 0"),),
+        (('burn = 1 if state.ruleset != "legacy" else 0', "burn = 0"),),
         burn_oracle,
     ),
     (
         "use_ten_on_turn",
         (
             (
-                'if state.ruleset == "pdf" and state.phase in ("turn", "river"):\n        return 20',
-                'if state.ruleset == "pdf" and state.phase in ("turn", "river"):\n        return 10',
+                'if state.ruleset != "legacy" and state.phase in ("turn", "river"):\n        return 2 * state.bet_unit',
+                'if state.ruleset != "legacy" and state.phase in ("turn", "river"):\n        return state.bet_unit',
             ),
         ),
         turn_increment_oracle,

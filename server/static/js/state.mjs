@@ -7,6 +7,7 @@ const historyFields = {
   hand_started: ["dealer"],
   blind_posted: ["seat", "blind", "amount", "pot"],
   action: ["seat", "action", "amount", "pot", "automatic"],
+  uncalled_refunded: ["seat", "amount", "pot"],
   board_revealed: ["cards"],
   hand_settled: ["outcome", "winner", "pot", "payout_a", "payout_b"],
   match_ended: ["reason", "winner", "pot"],
@@ -49,6 +50,8 @@ function validHistoryEvent(event, street) {
         typeof event.automatic === "boolean" && (!event.automatic || ["fold", "check"].includes(event.action));
     case "board_revealed":
       return street > 0 && cards(event.cards, street === 1 ? 3 : 1);
+    case "uncalled_refunded":
+      return seats.includes(seat) && positive(amount) && count(pot);
     case "hand_settled":
       return (event.outcome === "showdown" ? street === 3 && seatOrNull(winner) : event.outcome === "fold" && seats.includes(winner)) &&
         count(event.payout_a) && count(event.payout_b) && positive(pot) && event.payout_a + event.payout_b === pot;
@@ -59,14 +62,23 @@ function validHistoryEvent(event, street) {
 }
 
 function validHistory(history, frame) {
-  if (!Array.isArray(history) || history.length < 3 || history.length > 31) return false;
+  if (!Array.isArray(history) || history.length < 3 ||
+      history.length > (frame.wager_limits ? 32 : 31)) return false;
   let latestRevision = 0, latestStreet = 0;
+  let refundSeen = false;
   const board = [];
   for (const [index, event] of history.entries()) {
     if (!record(event) || event.seq !== index + 1 || !positive(event.revision) ||
         event.revision < latestRevision || event.revision > frame.revision) return false;
     const street = historyStreets.indexOf(event.street);
     if (street < latestStreet || !validHistoryEvent(event, street)) return false;
+    if (event.kind === "uncalled_refunded") {
+      const previous = history[index - 1];
+      if (!frame.wager_limits || refundSeen || previous?.kind !== "action" ||
+          previous.revision !== event.revision || previous.street !== event.street ||
+          previous.pot !== event.pot + event.amount) return false;
+      refundSeen = true;
+    }
     latestRevision = event.revision;
     latestStreet = street;
     if (event.kind === "board_revealed") board.push(...event.cards);
@@ -89,7 +101,10 @@ function validArchive(frame) {
       stats.ties > stats.showdowns || stats.automatic_folds > stats.folds ||
       stats.retained !== Math.min(stats.completed, 50) || stats.retained !== hands.length || stats.evicted + stats.retained !== stats.completed) return false;
   return hands.every((hand, index) => {
-    if (!record(hand) || Object.keys(hand).length !== 13 ||
+    if (!record(hand) || Object.keys(hand).length !== (frame.wager_limits ? 14 : 13) ||
+        (frame.wager_limits
+          ? !seatValues(hand.refunds, count) || Boolean(hand.refunds.A && hand.refunds.B)
+          : Object.hasOwn(hand, "refunds")) ||
         hand.hand_id !== stats.evicted + index + 1 || hand.hand_id > frame.hand_id ||
         !positive(hand.revision) || hand.revision > frame.revision || (index && hand.revision <= hands[index - 1].revision) ||
         !seats.includes(hand.dealer) || !historyStreets.includes(hand.street) || typeof hand.automatic !== "boolean" ||

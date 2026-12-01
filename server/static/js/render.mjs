@@ -105,8 +105,9 @@ function handResult(view) {
   }
   if (view.result?.kind === "fold_win") return [`Player ${view.result.winner} wins by fold`, "The hand is settled."];
   if (view.result?.kind === "showdown_tie") return ["Showdown tie", view.result.best_hands
-    ? `Both players have ${view.result.best_hands.A.category.toLowerCase()}. Highlighted cards show each best five.` : "The pot was split."];
-  if (view.result?.kind === "showdown_win") return [`Player ${view.result.winner} wins with ${winning?.category ?? "the best hand"}`, winning
+    ? `Both players have ${view.result.best_hands.A.category.toLowerCase()}. Highlighted cards show your best five.` : "The pot was split."];
+  if (view.result?.kind === "showdown_win") return [winning
+    ? `Player ${view.result.winner} wins with ${winning.category}` : `Player ${view.result.winner} wins at showdown`, winning
     ? "Highlighted cards show the winning five." : "The hand is settled."];
   return null;
 }
@@ -116,6 +117,7 @@ function historyLabel(event) {
   switch (kind) {
     case "hand_started": return [`Player ${event.dealer} started as dealer`];
     case "blind_posted": return [`Player ${seat} posted the ${event.blind} blind`, `${amount} chips paid · Pot ${pot}`];
+    case "uncalled_refunded": return [`Player ${seat} received ${amount} uncalled chips`, `Pot ${pot}`];
     case "action": return [
       `Player ${seat} ${historyMoves[event.action]}${event.automatic ? " (automatic)" : ""}`,
       `${amount ? `${amount} chips paid · ` : ""}Pot ${pot}`,
@@ -214,6 +216,9 @@ function renderMatchHistory(view, status) {
     const detail = document.createElement("span");
     detail.className = "history-meta";
     detail.textContent = `Dealer ${hand.dealer} · ${hand.pot} chips awarded · Your net ${signedChips(hand.net[seat])}`;
+    const refunded = ["A", "B"].filter(player => hand.refunds?.[player])
+      .map(player => `${hand.refunds[player]} uncalled chips returned to Player ${player}`);
+    if (refunded.length) detail.textContent += ` · ${refunded.join(" · ")}`;
     row.append(heading, detail);
     if (hand.board.length) {
       const board = document.createElement("span");
@@ -301,7 +306,7 @@ export function renderTable(state) {
   byId("you").classList.toggle("winner", Boolean(winner && winner === view.seat));
   byId("opponent").classList.toggle("winner", Boolean(winner && winner === opponent));
   for (const [id, selected] of [["your-cards", !winner || winner === view.seat ? shown?.[view.seat]?.cards : []],
-    ["opponent-cards", !winner || winner === opponent ? shown?.[opponent]?.cards : []],
+    ["opponent-cards", winner === opponent ? shown?.[opponent]?.cards : []],
     ["board", shown?.[winner ?? view.seat]?.cards]]) {
     const evidence = new Set(selected ?? []);
     for (const [index, node] of [...byId(id).children].entries()) {

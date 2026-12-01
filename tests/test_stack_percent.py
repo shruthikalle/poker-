@@ -10,6 +10,39 @@ from server.commands import COMMAND_SCHEMA
 
 
 class StackPercentTests(unittest.TestCase):
+    def test_every_selectable_blind_and_unsupported_values(self):
+        for blind in range(2, 21, 2):
+            with self.subTest(blind=blind), TestClient(create_app()) as client:
+                result = client.post("/api/rooms", json={"bet_unit": blind})
+                self.assertEqual(result.status_code, 201)
+                guest = client.post(
+                    "/api/rooms/join", json={"room_code": result.json()["room_code"]}
+                )
+                self.assertEqual(guest.status_code, 200)
+                with client.websocket_connect("/ws") as socket:
+                    socket.send_json(
+                        {
+                            "type": "auth",
+                            "protocol": "gameplay.v1",
+                            "token": result.json()["session_token"],
+                        }
+                    )
+                    opening = socket.receive_json()
+                self.assertEqual(
+                    opening["contributions"], {"A": blind // 2, "B": blind}
+                )
+                self.assertEqual(
+                    opening["stacks"], {"A": 500 - blind // 2, "B": 500 - blind}
+                )
+                self.assertEqual(opening["pot"], blind + blind // 2)
+        with TestClient(create_app()) as client:
+            for blind in (None, True, "10", -2, 0, 1, 3, 19, 21, 22, 10**9):
+                with self.subTest(blind=blind):
+                    self.assertEqual(
+                        client.post("/api/rooms", json={"bet_unit": blind}).status_code,
+                        422,
+                    )
+
     def test_live_app_uses_variable_wagers(self):
         with TestClient(create_app()) as client:
             self.assertEqual(

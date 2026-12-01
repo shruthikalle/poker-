@@ -28,6 +28,7 @@ class CompletedHand:
     starting_stacks: Chips
     ending_stacks: Chips
     board: tuple[str, ...]
+    refunds: Chips | None = None
 
     @property
     def net(self) -> Chips:
@@ -50,6 +51,11 @@ class CompletedHand:
             "ending_stacks": seat_chips(self.ending_stacks),
             "net": seat_chips(self.net),
             "board": list(self.board),
+            **(
+                {"refunds": seat_chips(self.refunds)}
+                if self.refunds is not None
+                else {}
+            ),
         }
 
 
@@ -108,6 +114,7 @@ class MatchArchive:
         assert type(pot) is int and type(a) is int and type(b) is int
         outcome = fields["outcome"]
         assert outcome in ("fold", "showdown")
+        assert hand.settlement is not None
         return self.record(
             CompletedHand(
                 hand.hand_number,
@@ -122,6 +129,7 @@ class MatchArchive:
                 self.opening,
                 hand.stacks,
                 hand.board,
+                hand.settlement.refunds if hand.ruleset == "stack_percent" else None,
             )
         )
 

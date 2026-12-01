@@ -44,6 +44,13 @@ def _set_pair(pair: tuple[int, int], player: Player, value: int) -> tuple[int, i
 
 
 @dataclass(frozen=True)
+class Settlement:
+    pot: int
+    payouts: tuple[int, int]
+    refunds: tuple[int, int] = (0, 0)
+
+
+@dataclass(frozen=True)
 class GameState:
     """Authoritative state; never send this object directly to a browser."""
 
@@ -66,6 +73,7 @@ class GameState:
     hand_number: int = 1
     ruleset: Ruleset = "pdf"
     burn_cards: tuple[str, ...] = ()
+    settlement: Settlement | None = None
 
 
 @dataclass(frozen=True)
@@ -169,7 +177,10 @@ def legal_actions(state: GameState, player: Player) -> frozenset[Action]:
     if (
         state.ruleset == "stack_percent"
         and stack > 0
-        and (state.stacks[_index(_other(player))] > 0 or 0 < stack <= owed)
+        and (
+            stack <= owed
+            or (state.stacks[_index(_other(player))] > 0 and state.raise_count < 3)
+        )
     ):
         actions.add("all_in")
     if owed:
@@ -241,10 +252,12 @@ def _match_winner(state: GameState, stacks: tuple[int, int]) -> Player | None:
 
 def _finish_hand(
     state: GameState,
-    stacks: tuple[int, int],
+    payouts: tuple[int, int],
     phase: Literal["showdown", "finished"],
     winner: Player | None,
+    refunds: tuple[int, int] = (0, 0),
 ) -> GameState:
+    stacks = state.stacks[0] + payouts[0], state.stacks[1] + payouts[1]
     return replace(
         state,
         stacks=stacks,
@@ -258,6 +271,7 @@ def _finish_hand(
         winner=winner,
         match_winner=_match_winner(state, stacks),
         ready_players=(False, False),
+        settlement=Settlement(state.pot, payouts, refunds),
     )
 
 
@@ -272,22 +286,20 @@ def _showdown(state: GameState) -> GameState:
         )
         for hand in state.hole_cards
     )
-    stacks = list(state.stacks)
     if scores[0] < scores[1]:
         winner: Player | None = "A"
-        stacks[0] += state.pot
+        payouts = state.pot, 0
     elif scores[1] < scores[0]:
         winner = "B"
-        stacks[1] += state.pot
+        payouts = 0, state.pot
     else:
         winner = None
-        stacks[0] += state.pot // 2
-        stacks[1] += state.pot // 2
+        half = state.pot // 2
         odd_chip_seat = (
             _other(state.button) if state.ruleset != "legacy" else state.button
         )
-        stacks[_index(odd_chip_seat)] += state.pot % 2
-    return _finish_hand(state, (stacks[0], stacks[1]), "showdown", winner)
+        payouts = _set_pair((half, half), odd_chip_seat, half + state.pot % 2)
+    return _finish_hand(state, payouts, "showdown", winner)
 
 
 def best_five(state: GameState, player: Player) -> tuple[str, tuple[str, ...]]:
@@ -343,6 +355,7 @@ def _start_next_hand(state: GameState, deck: tuple[str, ...]) -> GameState:
         match_winner=None,
         ready_players=(False, False),
         hand_number=state.hand_number + 1,
+        settlement=None,
     )
 
 
@@ -369,25 +382,28 @@ def _advance_round(state: GameState) -> GameState:
 def _runout(state: GameState) -> GameState:
     """Reveal all remaining streets once betting has no possible response."""
 
+    state, refunds = _refund_uncalled(state)
     while state.phase not in ("showdown", "finished"):
         state = _advance_round(state)
-    return state
+    assert state.settlement is not None
+    return replace(state, settlement=replace(state.settlement, refunds=refunds))
 
 
-def _refund_uncalled(state: GameState) -> GameState:
-    """Return the unmatched part of a heads-up all-in before showdown."""
+def _refund_uncalled(state: GameState) -> tuple[GameState, tuple[int, int]]:
+    """Return unmatched street contributions and identify the returned chips."""
 
     a, b = state.contributions
     if a == b:
-        return state
+        return state, (0, 0)
     seat: Player = "A" if a > b else "B"
     refund = abs(a - b)
-    return replace(
+    refunded = replace(
         state,
         stacks=_set_pair(state.stacks, seat, state.stacks[_index(seat)] + refund),
         contributions=(min(a, b), min(a, b)),
         pot=state.pot - refund,
     )
+    return refunded, _set_pair((0, 0), seat, refund)
 
 
 def apply_action(
@@ -437,14 +453,18 @@ def apply_action(
 
     if action == "fold":
         winner = _other(player)
-        chips = state.stacks[_index(winner)] + state.pot
+        if state.ruleset == "stack_percent":
+            state, refunds = _refund_uncalled(state)
+        else:
+            refunds = (0, 0)
         return ActionResult(
             True,
             _finish_hand(
                 state,
-                _set_pair(state.stacks, winner, chips),
+                _set_pair((0, 0), winner, state.pot),
                 "finished",
                 winner,
+                refunds,
             ),
         )
 
@@ -454,13 +474,13 @@ def apply_action(
             paid.contributions[_index(player)]
             <= paid.contributions[_index(_other(player))]
         ):
-            return ActionResult(True, _runout(_refund_uncalled(paid)))
+            return ActionResult(True, _runout(paid))
         return ActionResult(
             True,
             replace(
                 paid,
                 actor=_other(player),
-                raise_count=state.raise_count + 1,
+                raise_count=state.raise_count + (max(state.contributions) > 0),
                 checks_in_row=0,
                 big_blind_option=False,
             ),
@@ -471,7 +491,7 @@ def apply_action(
     if action == "call":
         paid = _pay(state, player, owed)
         if state.ruleset == "stack_percent" and 0 in paid.stacks:
-            return ActionResult(True, _runout(_refund_uncalled(paid)))
+            return ActionResult(True, _runout(paid))
         if state.big_blind_option:
             return ActionResult(True, replace(paid, actor=_other(player)))
         return ActionResult(True, _advance_round(paid))

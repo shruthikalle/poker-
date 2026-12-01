@@ -1,10 +1,12 @@
-ok# Heads-Up Live Poker
+# Heads-Up Live Poker
 
 A local two-player Texas Hold'em game using virtual chips. The server owns the deck, rules, clocks, and game state. Each authenticated browser receives only its own private view.
 
 ## Table rules
 
-The normal application uses stack-percentage betting: 500 chips per player, a selectable 2–20 chip big blind, a 1–100% slider for bets and raises based on your current chips, and at most three raises after an opener. The small blind is half the selected big blind. Minimum bet or raise increments are one big blind preflop and flop, then two big blinds on turn and river. The actual chip payment is shown before confirmation and capped by both players' available chips. All in is available; any unmatched part of a shove is returned before showdown. The [original PDF rule contract](docs/rules.md) remains available as `ruleset="pdf"` for assignment fixtures and historical evidence.
+The normal application uses the jointly approved stack-percentage rules. Both players start with 500 chips. Choose an even big blind from 2 to 20. The small blind is half that value. Bets and raises use a 1–100% slider based on the player's current stack. The browser rounds to the nearest chip and clamps the total payment to the legal range. The payment includes any amount owed and leaves each player at least one chip after matching. The minimum increment is one big blind preflop and on the flop, then two big blinds on the turn and river.
+
+At most three raises follow an opener, including the preflop big blind as opener. Any all-in that increases the wager counts as a raise once a wager is open, even if the increase falls below the regular minimum. Exact and short all-in calls are allowed at the cap. Uncalled chips are returned before a fold award or an all-in showdown. The [original PDF rules](docs/rules.md) remain available as `ruleset="pdf"` for fixtures and historical evidence.
 
 The previous 200-chip configurable variant remains in the engine as `legacy` for historical fixtures and regression tests. It is documented in [legacy rule history](docs/rules-reconciliation.md); it is not the normal application rule set. Existing evidence files describing 195/190 opening stacks document that historical variant.
 
@@ -23,7 +25,7 @@ After a match ends, use **Acknowledge result**. The browser can reconnect during
 
 The **Action history** panel shows the current hand's blinds, betting actions, public cards, and results in order. It shows the chips paid by each action and labels server timeouts. Both seats recover the same history on refresh or reconnect. The next deal starts a fresh history.
 
-**Match history** keeps the latest 50 settled hands and shows cumulative wins, ties, net chips, and the largest awarded pot. The pot describes what the table awarded, while net chips show what you gained or lost in the hand. The archive stays available through reconnect and clears when the room is released.
+**Match history** retains the latest 50 settled hands and shows cumulative wins, ties, net chips, and the largest awarded pot. Uncalled chips are listed separately from awarded chips. Net chips are the difference between the ending and starting stacks. The archive stays available through reconnect and clears when the room is released.
 
 ## Architecture
 

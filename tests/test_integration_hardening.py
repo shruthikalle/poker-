@@ -57,7 +57,9 @@ def accounting(view, total):
         range(stats["evicted"] + 1, stats["completed"] + 1)
     )
     for hand in hands:
-        assert set(hand) == SUMMARY_KEYS
+        assert set(hand) == SUMMARY_KEYS | (
+            {"refunds"} if "wager_limits" in view else set()
+        )
         assert hand["pot"] == sum(hand["payouts"].values())
         assert sum(hand["net"].values()) == 0
         assert all(
@@ -67,6 +69,68 @@ def accounting(view, total):
         )
     events = view["action_history"]
     assert [event["seq"] for event in events] == list(range(1, len(events) + 1))
+
+
+def variable_accounting(view):
+    """Reconstruct the award from public commitments and the stated winner."""
+    paid = dict.fromkeys(("A", "B"), 0)
+    street_paid = paid.copy()
+    refunds = paid.copy()
+    settled = False
+    for event in view["action_history"]:
+        kind = event["kind"]
+        if kind in ("blind_posted", "action"):
+            paid[event["seat"]] += event["amount"]
+            street_paid[event["seat"]] += event["amount"]
+            assert event["pot"] == sum(paid.values())
+        elif kind == "uncalled_refunded":
+            seat = event["seat"]
+            peer = "B" if seat == "A" else "A"
+            assert not any(refunds.values())
+            assert event["amount"] == street_paid[seat] - street_paid[peer] > 0
+            refunds[seat] = event["amount"]
+            assert event["pot"] == sum(paid.values()) - sum(refunds.values())
+        elif kind == "board_revealed":
+            street_paid = dict.fromkeys(("A", "B"), 0)
+        elif kind == "hand_settled":
+            assert not settled
+            settled = True
+            if not any(refunds.values()):
+                assert street_paid["A"] == street_paid["B"]
+            pot = sum(paid.values()) - sum(refunds.values())
+            winner = event["winner"]
+            payouts = {seat: pot if seat == winner else 0 for seat in paid}
+            if winner is None:
+                payouts = {
+                    seat: pot // 2 + (seat != view["button"]) * (pot % 2)
+                    for seat in paid
+                }
+            assert (event["pot"], event["payout_a"], event["payout_b"]) == (
+                pot,
+                payouts["A"],
+                payouts["B"],
+            )
+            summary = view["completed_hands"][-1]
+            assert summary["hand_id"] == view["hand_id"]
+            assert summary["pot"] == pot
+            assert summary["payouts"] == payouts
+            assert summary["refunds"] == refunds
+            assert summary["net"] == {
+                seat: payouts[seat] + refunds[seat] - paid[seat] for seat in paid
+            }
+    assert settled == (view["phase"] in ("showdown", "finished"))
+    assert view["raise_count"] <= 3
+    if not view["match_statistics"]["evicted"]:
+        assert view["match_statistics"]["largest_pot"] == max(
+            (hand["pot"] for hand in view["completed_hands"]), default=0
+        )
+    assert not set(view["own_hole_cards"]) & set(view["board"])
+    if view["result"] and "showdown_hole_cards" in view["result"]:
+        assert view["phase"] == "showdown"
+        assert (
+            view["result"]["showdown_hole_cards"][view["seat"]]
+            == view["own_hole_cards"]
+        )
 
 
 def read(socket, *, revision, lifecycle=None):
@@ -383,6 +447,29 @@ def compete(first, second):
 
 
 class CompetingTransitionTests(unittest.TestCase):
+    def test_all_in_settlement_races_snapshot_and_replays_once(self):
+        hand = Hand("stack_percent")
+        hand.move("A", "all_in")
+        a, b = (hand.connections[seat] for seat in ("A", "B"))
+        call = action("settle-shove", 2, "call")
+
+        def observe():
+            for _ in range(8):
+                hand.game.snapshot("A", a)
+
+        compete(lambda: hand.game.submit("B", b, call), observe)
+        frames = hand.drain()
+        ack = next(frame for frame in frames["B"] if frame["type"] == "action_ack")
+        self.assertTrue(ack["accepted"])
+        for frame in frames["A"]:
+            completed = frame["revision"] == 3
+            self.assertEqual(frame["match_statistics"]["completed"], int(completed))
+            self.assertEqual(frame["pot"], 0 if completed else 510)
+            if completed:
+                variable_accounting(frame)
+        self.assertEqual(hand.send("B", call)[0], ack)
+        self.assertEqual(hand.view()["match_statistics"]["completed"], 1)
+
     def test_concurrent_read_and_settlement_observe_whole_transactions(self):
         hand = Hand()
 
@@ -467,10 +554,11 @@ class CompetingTransitionTests(unittest.TestCase):
         self.assertEqual(hand.view()["completed_hands"], before["completed_hands"])
 
 
-def play_seed(seed):
+def play_seed(seed, rules=None):
     rng = Random(seed)
-    rules = "pdf" if seed % 2 == 0 else "legacy"
-    total = 1000 if rules == "pdf" else 400
+    rules = rules or ("pdf" if seed % 2 == 0 else "legacy")
+    variable = rules == "stack_percent"
+    total = 400 if rules == "legacy" else 1000
     hand = Hand(rules)
     count = Counter()
     trace = []
@@ -480,7 +568,21 @@ def play_seed(seed):
         view = hand.view()
         try:
             accounting(view, total)
-            assert projection(view) == projection(hand.view("B"))
+            peer_view = hand.view("B")
+            assert {
+                key: value
+                for key, value in projection(view).items()
+                if key != "wager_limits"
+            } == {
+                key: value
+                for key, value in projection(peer_view).items()
+                if key != "wager_limits"
+            }
+            if variable:
+                variable_accounting(view)
+                assert not set(peer_view["own_hole_cards"]) & set(
+                    view["own_hole_cards"]
+                )
             assert view["match_statistics"]["completed"] == settlements
             current = hand.rooms.snapshot()
             actor = view["actor"]
@@ -510,6 +612,7 @@ def play_seed(seed):
                         "disconnect",
                         "timeout",
                     )
+                    + (("invalid_amount", "conflict") if variable else ())
                 )
                 if op == "move" and actor is None:
                     for seat in ("A", "B"):
@@ -531,6 +634,14 @@ def play_seed(seed):
                     command = action(
                         f"move-{step}", current.revision, move, view["hand_id"]
                     )
+                    if variable and move in ("bet", "raise"):
+                        bounds = peer_view["wager_limits"][move]
+                        low, high = bounds["min"], bounds["max"]
+                        payment = rng.choice((low, high, (low + high) // 2))
+                        command = command.model_copy(update={"amount": payment})
+                        count[f"variable_{move}"] += 1
+                    if move == "all_in":
+                        count["all_in"] += 1
                     ack = hand.send(actor, command)[0]
                     assert (
                         ack["accepted"]
@@ -538,6 +649,51 @@ def play_seed(seed):
                     )
                     previous = actor, command, ack
                     count["accepted_commands"] += 1
+                    if command.amount is not None:
+                        event = next(
+                            event
+                            for event in reversed(hand.view(actor)["action_history"])
+                            if event["kind"] == "action"
+                        )
+                        assert event["amount"] == command.amount
+                elif op == "invalid_amount" and actor is not None:
+                    actor_view = view if actor == "A" else hand.view("B")
+                    for move in ("bet", "raise"):
+                        bounds = actor_view["wager_limits"][move]
+                        if bounds is not None:
+                            command = action(
+                                f"invalid-{step}",
+                                current.revision,
+                                move,
+                                view["hand_id"],
+                            )
+                            command = command.model_copy(
+                                update={"amount": bounds["max"] + 1}
+                            )
+                            assert (
+                                hand.send(actor, command)[0]["error_code"]
+                                == "ILLEGAL_ACTION"
+                            )
+                            assert hand.rooms.snapshot() is current
+                            count["rejected_commands"] += 1
+                            count["invalid_payments"] += 1
+                            break
+                elif (
+                    op == "conflict"
+                    and previous
+                    and previous[1].hand_id == view["hand_id"]
+                ):
+                    seat, command, _ = previous
+                    different = "fold" if command.action != "fold" else "check"
+                    conflict = command.model_copy(
+                        update={"action": different, "amount": None}
+                    )
+                    assert (
+                        hand.send(seat, conflict)[0]["error_code"] == "REPLAY_CONFLICT"
+                    )
+                    assert hand.rooms.snapshot() is current
+                    count["rejected_commands"] += 1
+                    count["conflicting_replays"] += 1
                 elif op in ("late", "wrong") and actor is not None:
                     seat = actor if op == "late" else ("B" if actor == "A" else "A")
                     revision = current.revision - (op == "late")
@@ -581,6 +737,14 @@ def play_seed(seed):
                 ) and successor.phase in ("showdown", "finished"):
                     settlements += 1
                     count["settled"] += 1
+                    if variable:
+                        resolved = hand.view()
+                        variable_accounting(resolved)
+                        refund = sum(
+                            resolved["completed_hands"][-1]["refunds"].values()
+                        )
+                        count["refunds"] += bool(refund)
+                        count["refunded_chips"] += refund
             trace.append((step, current.revision, op))
             count[op] += 1
         except (AssertionError, RuntimeError) as error:
@@ -597,6 +761,28 @@ def play_seed(seed):
 
 
 class SeededIntegrationTests(unittest.TestCase):
+    def test_100_stack_percent_sequences(self):
+        totals = Counter()
+        for seed in range(100, 200):
+            with (
+                self.subTest(seed=seed),
+                patch("poker.engine.SystemRandom", return_value=Random(seed ^ 0x51)),
+            ):
+                totals.update(play_seed(seed, "stack_percent"))
+        for category in (
+            "variable_bet",
+            "variable_raise",
+            "all_in",
+            "refunds",
+            "invalid_payments",
+            "conflicting_replays",
+        ):
+            self.assertGreater(totals[category], 0, category)
+        print(
+            f"Stack percentage audit: 100 seeds, 6000 operations, {dict(sorted(totals.items()))}",
+            flush=True,
+        )
+
     def test_100_bounded_application_sequences(self):
         totals = Counter()
         for seed in range(100):

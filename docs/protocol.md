@@ -33,7 +33,7 @@ deck only when the second Ready action starts a hand. The engine owns
 `ready_players`, the stack-preserving deal, button rotation, and
 `hand_number`. Outside the active betting phases, `legal_actions` may
 return `ready` even when there is no actor. Engine errors remain plain
-strings. The coordinator uses `apply_action` for betting and Ready. In `stack_percent` mode, bet and raise commands include `amount`, the chips paid now. The server advertises `wager_limits.bet` and `wager_limits.raise` as minimum and maximum payments for the acting seat. The browser offers 1–100% of the actor's current stack, rounds to whole chips, applies the street minimum and legal cap, and displays the final payment before sending it. A raise payment includes the amount owed to call. `all_in` pays the current stack; when it cannot be matched, the unmatched chips return to the bettor before the remaining board is dealt. Other actions omit `amount`.
+strings. The coordinator uses `apply_action` for betting and Ready. In `stack_percent` mode, bet and raise commands include `amount`, the chips paid now. The server advertises `wager_limits.bet` and `wager_limits.raise` as minimum and maximum payments for the acting seat. The browser offers 1–100% of the actor's current stack, rounds to the nearest chip, clamps to the legal bounds, and displays the final payment before sending it. A raise payment includes the amount owed to call. The maximum regular payment leaves each player at least one chip after matching. A draft expires when its game revision or command authority changes. `all_in` pays the current stack. An all-in that opens a street is an opener. An all-in that increases an existing wager counts toward the three-raise cap, including increases below the regular minimum. An exact or short all-in call does not count as a raise and remains available at the cap. Other actions omit `amount`.
 
 ## Implemented transport
 
@@ -274,14 +274,18 @@ identifies the hand. Each entry has `seq` (one-based within that hand),
 | `hand_started` | `dealer` |
 | `blind_posted` | `seat`, `blind` (`small` or `big`), `amount`, `pot` after posting |
 | `action` | `seat`, `action` (`check`, `call`, `bet`, `raise`, `all_in`, or `fold`), `amount`, `pot`, `automatic` |
+| `uncalled_refunded` | `seat`, `amount` returned, `pot` after the refund. Stack-percentage hands only. |
 | `board_revealed` | `cards`, containing only the newly revealed community cards |
 | `hand_settled` | `outcome` (`fold` or `showdown`), `winner` (null for a showdown tie), `pot`, `payout_a`, `payout_b` |
 | `match_ended` | `reason` (`engine`, `forfeit`, `both_absent`, or `closed`), `winner` (nullable), `pot` remaining unawarded |
 
 `amount` is the chips newly paid by that seat, including the call portion
 of a raise when applicable. The action's `pot` is the balance after the
-payment and before any payout. Settlement reports the awarded pot and
-actual per-seat payouts. Checks and folds pay zero. An automatic check or
+payment and before any refund or payout. In stack-percentage hands the
+engine returns unmatched street chips when a fold settles the hand or
+an all-in settles by showdown. The refund follows the action and precedes
+any board runout events. Settlement reports the matched pot and actual
+per-seat awards, excluding the refund. Checks and folds pay zero. An automatic check or
 fold uses the same action entry with `automatic: true`.
 
 A deal orders hand start, small blind, and big blind at the same
@@ -302,8 +306,8 @@ The current hand remains recoverable through settlement, reconnect,
 socket replacement, and terminal match state. The next deal starts at
 event 1 and discards the old array. Room retirement drops the room and
 its history. Every snapshot carries the complete current-hand history.
-Under the existing rules, a PDF hand can produce at most 31 entries and
-a legacy hand at most 27. Waiting, HTTP admission, and lobby frames keep
+The bound is 32 entries for stack-percentage hands, including one refund,
+31 for PDF hands, and 27 for legacy hands. Waiting, HTTP admission, and lobby frames keep
 their existing shapes. See the [bound and accounting proof](../evidence/public-action-history/design.md).
 
 ### Completed hands and match statistics
@@ -316,13 +320,15 @@ and lobby-only frames keep their existing shapes.
 `dealer`, settlement `revision` and `street`, `outcome` (`fold` or
 `showdown`), `winner` (null for a tie), `automatic` (true for a timeout
 fold), awarded `pot`, `payouts`, `starting_stacks`, `ending_stacks`,
-`net`, and `board`. Chip pairs use `A` and `B` keys. Starting stacks
+`net`, and `board`. Stack-percentage summaries also contain `refunds`
+by seat, including a zero for a seat that received none. Chip pairs use `A` and `B` keys. Starting stacks
 are measured before blinds. Payouts are gross awards and net is ending
 stack minus starting stack. Only revealed community cards are retained.
 
 `match_statistics` contains `completed`, `wins` by seat, `ties`,
 `showdowns`, `folds`, `automatic_folds`, cumulative `net` by seat,
-`largest_pot`, `retained`, and `evicted`. The server records a summary
+`largest_pot` (the largest actual award, excluding refunds), `retained`,
+and `evicted`. The server records a summary
 with its authoritative settlement and updates statistics in the same
 room transaction. Accepted retries recover the previous result. Ready,
 presence, and transport-only match endings add no completed hand. An

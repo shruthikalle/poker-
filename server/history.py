@@ -102,14 +102,28 @@ def transition_events(
             automatic=automatic,
         )
     ]
+    settlement = after.settlement
+    if settlement is not None:
+        for recipient, refund in zip(("A", "B"), settlement.refunds, strict=True):
+            if refund:
+                events.append(
+                    _event(
+                        "uncalled_refunded",
+                        revision,
+                        before.phase,
+                        seat=recipient,
+                        amount=refund,
+                        pot=settlement.pot,
+                    )
+                )
     for street, start, end in (("flop", 0, 3), ("turn", 3, 4), ("river", 4, 5)):
         if len(before.board) < end <= len(after.board):
             events.append(
                 _event("board_revealed", revision, street, cards=after.board[start:end])
             )
     if after.phase in ("finished", "showdown"):
-        payouts = [new - old for old, new in zip(before.stacks, after.stacks)]
-        payouts[index] += amount
+        assert settlement is not None
+        assert settlement.pot + sum(settlement.refunds) == pot
         events.append(
             _event(
                 "hand_settled",
@@ -117,9 +131,9 @@ def transition_events(
                 "river" if after.phase == "showdown" else before.phase,
                 outcome="showdown" if after.phase == "showdown" else "fold",
                 winner=after.winner,
-                pot=pot,
-                payout_a=payouts[0],
-                payout_b=payouts[1],
+                pot=settlement.pot,
+                payout_a=settlement.payouts[0],
+                payout_b=settlement.payouts[1],
             )
         )
     return tuple(events)

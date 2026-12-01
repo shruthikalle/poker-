@@ -82,6 +82,20 @@ test("action history validates the event allowlist, sequence, and public board",
     assert.equal(readSnapshot({...flop, action_history: [...start, call, check, invalid]}, "A"), null);
   }
   assert.equal(readSnapshot({...initial, action_history: [...start, {...call, kind: {toString: null}}]}, "A"), null);
+  const fold = {...call, action: "fold", amount: 0, pot: 15};
+  const refund = {kind: "uncalled_refunded", seq: 5, revision: 2, street: "preflop",
+    seat: "B", amount: 5, pot: 10};
+  const settled = {kind: "hand_settled", seq: 6, revision: 2, street: "preflop",
+    outcome: "fold", winner: "B", pot: 10, payout_a: 0, payout_b: 10};
+  const variable = snapshot({revision: 2, lifecycle: "between_hands", phase: "finished",
+    turn_clock: {status: "inactive", acting_player: null, remaining_ms: null},
+    actor: null, pot: 0, legal_actions: [], wager_limits: {bet: null, raise: null},
+    result: {kind: "fold_win", winner: "B"}, action_history: [...start, fold, refund, settled]});
+  assert.deepEqual(readSnapshot(variable, "A"), variable);
+  assert.equal(readSnapshot({...variable, wager_limits: undefined}, "A"), null);
+  for (const invalid of [{...refund, pot: 15}, {...refund, amount: -5}, {...refund, private: "9h"}]) {
+    assert.equal(readSnapshot({...variable, action_history: [...start, fold, invalid, settled]}, "A"), null);
+  }
   assert.ok(acceptsSnapshot(initial, flop));
   assert.ok(!acceptsSnapshot(flop, {...flop, action_history: start}));
   assert.ok(!acceptsSnapshot(flop, {...flop, action_history: undefined}));
@@ -121,6 +135,12 @@ test("completed summaries validate public fields, totals, and monotonic statisti
   assert.ok(!acceptsSnapshot(current, snapshot({hand_id: 2, revision: 4})));
   assert.ok(!acceptsSnapshot(current, {...current, match_statistics: {...stats, completed: 0}}));
   assert.ok(acceptsSnapshot(current, {...current, hand_id: 3, revision: 8}));
+  const corrected = {...hand, pot: 10, payouts: {A: 0, B: 10}, refunds: {A: 0, B: 5}};
+  const variable = {...current, wager_limits: {bet: null, raise: null}, completed_hands: [corrected],
+    match_statistics: {...stats, largest_pot: 10}};
+  assert.deepEqual(readSnapshot(variable, "A"), variable);
+  assert.equal(readSnapshot({...variable, completed_hands: [hand]}, "A"), null);
+  assert.equal(readSnapshot({...variable, completed_hands: [{...corrected, refunds: {A: 1, B: 5}}]}, "A"), null);
 });
 
 test("command uses random identity and authoritative hand and engine revision", () => {

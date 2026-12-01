@@ -63,9 +63,13 @@ function draw() {
   const result = byId("result-title");
   const previousResult = byId("result").hidden ? "" : result.textContent;
   renderTable(state);
-  if (wagerDraft && !offeredMoves(state.snapshot, state.status === "connected", state.pending,
-      state.recovering).includes(wagerDraft.move)) wagerDraft = null;
+  if (wagerDraft && (wagerDraft.revision !== state.snapshot?.revision ||
+      !offeredMoves(state.snapshot, state.status === "connected", state.pending,
+        state.recovering).includes(wagerDraft.move))) wagerDraft = null;
   renderWager();
+  if (!wagerDraft && focused?.closest("#wager-panel")) {
+    byId("action-status").focus({preventScroll: true});
+  }
   if (focused?.matches("#actions button") && (focused.disabled || focused.hidden)) {
     byId("action-status").focus({preventScroll: true});
   }
@@ -341,19 +345,27 @@ byId("bet-unit").addEventListener("change", event => {
   byId("preview-increment").textContent = tableRules === "legacy" ? String(unit) : "1–100% of your chips";
 });
 fetch("./api/config", {mode: "same-origin"}).then(response => response.json()).then(config => {
-  if (!["pdf", "stack_percent"].includes(config.ruleset)) return;
+  if (!["legacy", "pdf", "stack_percent"].includes(config.ruleset)) return;
   tableRules = config.ruleset;
   const select = byId("bet-unit");
   if (config.ruleset === "pdf") {
     select.replaceChildren(new Option("10 (fixed)", "10"));
     select.disabled = true;
   }
+  if (config.ruleset === "legacy") {
+    byId("bet-unit-label").textContent = "Bet unit";
+    byId("preview-stack").textContent = String(Number(select.value) * 20);
+    byId("preview-blinds").textContent = `${Number(select.value) / 2} / ${select.value}`;
+    byId("preview-increment").textContent = select.value;
+    byId("rules-summary").textContent = "Each player starts with 20 betting units. All streets use one betting unit per bet or raise. Up to two raises follow the opening wager. No all-ins or side pots.";
+    return;
+  }
   byId("bet-unit-label").textContent = "Big blind";
   byId("preview-stack").textContent = "500";
   byId("preview-blinds").textContent = `${Number(select.value) / 2} / ${select.value}`;
   byId("preview-increment").textContent = config.ruleset === "stack_percent" ? "1–100% of your chips" : "10 preflop/flop · 20 turn/river";
   byId("rules-summary").textContent = config.ruleset === "stack_percent"
-    ? "Two players start with 500 virtual chips. Choose a 2–20 chip big blind. Use the slider to size a bet or raise from 1% to 100% of your current stack, subject to a one-big-blind minimum preflop and flop or two-big-blind minimum on turn and river. Up to three raises follow the opening wager. You can also go all in. Unmatched chips are returned before showdown."
+    ? "Two players start with 500 virtual chips. Choose an even big blind from 2 to 20. Use the slider for bets and raises. Up to three raises follow the opening wager, including all-ins that increase the wager. You can still go all in to call with your remaining chips. Uncalled chips are returned before a fold award or all-in showdown."
     : "Two players start with 500 virtual chips. Blinds are 5/10. Bets and raises use 10 chips preflop and flop, then 20 on turn and river. Up to three raises follow the opening wager. Burn one card before each board street. No all-ins or side pots.";
 }).catch(() => {
   state.notice = "Could not load table rules. Reload before creating a room.";
@@ -369,7 +381,7 @@ byId("actions").addEventListener("click", event => {
     lastTouch = {move, at: now};
   }
   if ((move === "bet" || move === "raise") && state.snapshot?.wager_limits) {
-    wagerDraft = {move, percent: 10};
+    wagerDraft = {move, percent: 10, revision: state.snapshot.revision};
     renderWager();
     byId("wager-slider").focus();
   } else requestMove(move);
@@ -386,9 +398,10 @@ byId("wager-presets").addEventListener("click", event => {
   renderWager();
 });
 byId("wager-cancel").addEventListener("click", () => {
+  const move = wagerDraft?.move;
   wagerDraft = null;
   renderWager();
-  byId("actions").querySelector('[data-action="raise"]:not(:disabled)')?.focus();
+  if (move) byId("actions").querySelector(`[data-action="${move}"]:not(:disabled)`)?.focus();
 });
 byId("wager-confirm").addEventListener("click", () => {
   if (!wagerDraft) return;
