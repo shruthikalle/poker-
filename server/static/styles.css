@@ -99,7 +99,7 @@ dt { font-size: .75rem; color: var(--muted); } dd { margin: .25rem 0 0; font-wei
 .wager-panel label { margin-bottom: .35rem; }
 #wager-slider { width: 100%; padding: 0; min-height: 2rem; accent-color: var(--gold); cursor: pointer; }
 .wager-scale { color: var(--muted); font-size: .72rem; margin-top: -.1rem; }
-.wager-presets { display: grid; grid-template-columns: repeat(4,1fr); gap: .25rem; margin-top: .85rem; }
+.wager-presets { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,3rem),1fr)); gap: .25rem; margin-top: .85rem; }
 .wager-presets button { min-height: 2.2rem; padding: .2rem; font-size: .78rem; }
 .wager-presets [aria-pressed="true"] { color: #231b0e; background: var(--gold); border-color: var(--gold); }
 .wager-detail { margin: .8rem 0; font-size: .82rem; line-height: 1.4; }

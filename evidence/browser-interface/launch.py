@@ -246,11 +246,11 @@ def traced_room_lifecycle():
     return app
 
 
-def public_history():
+def public_history(ruleset="pdf"):
     """Serve the real application behind a deterministic browser-test clock."""
     clock = ManualClock()
     app = create_app(
-        RoomManager(deck=fixed_pdf_deck()),
+        RoomManager(deck=fixed_pdf_deck(), ruleset=ruleset),
         clock=clock,
         turn_duration=6 * SECOND,
         grace_duration=3 * SECOND,
@@ -261,6 +261,16 @@ def public_history():
         clock.advance_to(clock.now_ns() + seconds * SECOND)
 
     return app
+
+
+def stack_history():
+    return public_history("stack_percent")
+
+
+def stack_tie():
+    prefix = ("Jh", "Jd", "Tc", "Td", "3c", "As", "Ad", "Kc", "4c", "Qd", "5c", "2c")
+    deck = prefix + tuple(card for card in fixed_pdf_deck() if card not in prefix)
+    return create_app(RoomManager(deck=deck, ruleset="stack_percent"))
 
 
 class ShortStackRoom(RoomManager):

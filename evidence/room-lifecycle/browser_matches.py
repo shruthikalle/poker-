@@ -238,8 +238,13 @@ def run(
     interrupt_recovery=False,
     interrupt_terminal=False,
     detailed_trace=False,
+    stack_percent=False,
 ):
-    factory = "public_history" if controlled else "room_lifecycle"
+    factory = (
+        ("stack_history" if stack_percent else "public_history")
+        if controlled
+        else "room_lifecycle"
+    )
     if trace_path:
         factory = "traced_room_lifecycle"
 
@@ -383,6 +388,11 @@ if __name__ == "__main__":
     parser.add_argument("--peer", choices=engines)
     parser.add_argument("--retention", action="store_true")
     parser.add_argument("--controlled-clock", action="store_true")
+    parser.add_argument(
+        "--stack-percent",
+        action="store_true",
+        help="use the variable rules in the controlled fixture",
+    )
     parser.add_argument("--trace", type=Path)
     parser.add_argument("--trace-runtime", action="store_true")
     parser.add_argument("--interrupt-recovery", action="store_true")
@@ -424,4 +434,5 @@ if __name__ == "__main__":
             interrupt_recovery=args.interrupt_recovery,
             interrupt_terminal=args.interrupt_terminal,
             detailed_trace=args.trace_runtime,
+            stack_percent=args.stack_percent,
         )

@@ -314,12 +314,16 @@ def native_zoom(playwright):
             context.close()
 
 
-def installed_app(browser, url):
-    with browser.new_context() as ac, browser.new_context() as bc:
+def installed_app(browser, url, peer=None):
+    with (
+        browser.new_context(viewport={"width": 390, "height": 844}) as ac,
+        (peer or browser).new_context(reduced_motion="reduce") as bc,
+    ):
         a, b = ac.new_page(), bc.new_page()
+        incoming, outgoing, _, _ = observe_wire(a)
         for page in (a, b):
             page.goto(url)
-        expected = [
+        for path in (
             "index.html",
             "styles.css",
             "js/app.mjs",
@@ -327,65 +331,227 @@ def installed_app(browser, url):
             "js/render.mjs",
             "js/session.mjs",
             "js/state.mjs",
-        ]
-        for path in expected:
+        ):
             assert ac.request.get(f"{url}/assets/{path}").status == 200
         assert ac.request.get(f"{url}/health").json() == {"status": "ok"}
+        assert ac.request.get(f"{url}/api/config").json()["ruleset"] == "stack_percent"
+
+        def admit():
+            a.get_by_label("Big blind").select_option("12")
+            wait_text(a, "#preview-blinds", "6 / 12")
+            a.get_by_role("button", name="Create room").click()
+            expect(
+                a.get_by_role("heading", name="Waiting for opponent")
+            ).to_be_visible()
+            code = a.locator("#room-code").inner_text()
+            b.get_by_label("Room code").fill(code)
+            b.get_by_role("button", name="Join room").click()
+            for page, stack in ((a, 494), (b, 488)):
+                wait_text(page, "#your-stack", f"{stack} chips")
+                wait_text(page, "#pot", "18 chips")
+                expect(page.locator("#your-cards .face")).to_have_count(2)
+                expect(page.locator("#opponent-cards .face")).to_have_count(0)
+            return code
+
+        first_code = admit()
+        a.get_by_role("button", name="Fold", exact=True).press("Enter")
+        wait_text(b, "#result-title", "Player B wins by fold")
+        for page in (a, b):
+            wait_text(page, "#match-completed", "1")
+            expect(page.locator("#match-hands li")).to_contain_text(
+                "12 chips awarded · Your net"
+            )
+            expect(page.locator("#match-hands li")).to_contain_text(
+                "6 uncalled chips returned to Player B"
+            )
+        a.get_by_role("button", name="Ready", exact=True).click()
+        expect(b.locator("#opponent-markers")).to_contain_text("Ready")
+        b.get_by_role("button", name="Ready", exact=True).click()
+        wait_text(a, "#game-title", "Hand 2 · Preflop")
+        wait_text(a, "#your-stack", "482 chips")
+        wait_text(b, "#your-stack", "500 chips")
+        b.get_by_role("button", name="Raise…", exact=True).click()
+        expect(b.get_by_role("slider")).to_be_visible()
+        a.goto("about:blank")
+        wait_text(b, "#lifecycle", "Hand paused")
+        expect(b.locator("#wager-panel")).to_be_hidden()
+        a.goto(url)
+        wait_text(b, "#lifecycle", "Hand in play")
+        expect(b.locator("#wager-panel")).to_be_hidden()
+        b.get_by_role("button", name="Raise…", exact=True).click()
+        wait_text(b, "#wager-confirm", "Raise 50 chips")
+        b.get_by_role("button", name="Raise 50 chips", exact=True).click()
+        wait_text(a, "#pot", "68 chips")
+        wait_text(b, "#your-stack", "450 chips")
+
+        a.get_by_role("button", name="Raise…", exact=True).press("Enter")
+        slider = a.get_by_role("slider")
+        expect(slider).to_be_focused()
+        a.evaluate("document.documentElement.style.fontSize = '200%'")
+        assert a.evaluate("document.documentElement.scrollWidth <= innerWidth"), (
+            a.evaluate(
+                """() => [...document.querySelectorAll('body *')]
+            .filter(node => node.getBoundingClientRect().right > innerWidth + 1)
+            .slice(0, 8).map(node => [node.id || node.className || node.tagName,
+                node.parentElement.id || node.parentElement.className, node.textContent.trim(),
+                Math.round(node.getBoundingClientRect().right)])"""
+            )
+        )
+        slider.press("Home")
+        wait_text(a, "#wager-confirm", "Raise 56 chips")
+        slider.press("End")
+        wait_text(a, "#wager-confirm", "Raise 481 chips")
+        a.get_by_role("button", name="25%", exact=True).click()
+        wait_text(a, "#wager-confirm", "Raise 121 chips")
+        a.get_by_role("button", name="Raise 121 chips", exact=True).press("Enter")
+        a.evaluate("document.documentElement.style.fontSize = ''")
+        wait_text(b, "#pot", "189 chips")
+        assert any(
+            frame.get("action") == "raise" and frame.get("amount") == 121
+            for frame in outgoing
+        )
+        expect(a.locator("#wager-panel")).to_be_hidden()
+        b.get_by_role("button", name="All in · 450", exact=True).click()
+        wait_text(a, "#pot", "639 chips")
+        a.get_by_role("button", name="All in · 361", exact=True).click()
+
+        for page in (a, b):
+            wait_text(page, "#match-completed", "2")
+            wait_text(page, "#pot", "0 chips")
+            expect(page.locator("#board .face")).to_have_count(5)
+            expect(page.locator("#opponent-cards .face")).to_have_count(2)
+            expect(page.locator(".winning-card")).to_have_count(5)
+            expect(page.locator("#match-hands li").last).to_contain_text(
+                "988 chips awarded"
+            )
+            expect(page.locator("#match-hands li").last).to_contain_text(
+                "12 uncalled chips returned to Player B"
+            )
+            expect(page.locator("#history-scroll")).to_contain_text(
+                "Player B received 12 uncalled chips"
+            )
+        assert (
+            b.locator("#board .face").first.evaluate(
+                "node => getComputedStyle(node).animationName"
+            )
+            == "none"
+        )
+        assert (
+            a.locator("#board .face").last.evaluate("node => node.style.animationDelay")
+            == "1050ms"
+        )
+        resolved = next(
+            frame for frame in reversed(incoming) if frame.get("phase") == "showdown"
+        )
+        winner = resolved["result"]["winner"]
+        summary = resolved["completed_hands"][-1]
+        payouts, ending = {
+            "A": ((988, 0), (988, 12)),
+            "B": ((0, 988), (0, 1000)),
+            None: ((494, 494), (494, 506)),
+        }[winner]
+        assert summary["payouts"] == dict(zip(("A", "B"), payouts, strict=True))
+        assert summary["refunds"] == {"A": 0, "B": 12}
+        assert resolved["match_statistics"]["largest_pot"] == 988
+        for page, stack in zip((a, b), ending, strict=True):
+            wait_text(page, "#your-stack", f"{stack} chips")
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        a.reload()
+        wait_text(a, "#match-completed", "2")
+        expect(a.locator(".winning-card")).to_have_count(5)
+        expect(a.locator("#match-hands li").last).to_contain_text("12 uncalled chips")
+
+        if winner is None:
+            b.goto("about:blank")
+            expect(a.locator("#result-title")).to_have_text(
+                "Player A wins the match by forfeit", timeout=25_000
+            )
+            b.goto(url)
+        for page in (a, b):
+            page.get_by_role("button", name="Acknowledge result").click()
+        a.get_by_role("button", name="Release completed room").click()
+        for page in (a, b):
+            page.get_by_role("button", name="Create room").wait_for()
+        assert admit() != first_code
+        wait_text(a, "#match-completed", "0")
+        print(
+            "stack_percent: selectable blinds, 1%/100% clamp, preset 121-chip raise, "
+            "988 award + 12 refund, highlights, reduced motion, refresh, release and clean successor",
+            flush=True,
+        )
+
+
+def stack_tie(browser, peer=None):
+    with (
+        server("stack_tie") as base,
+        browser.new_context() as ac,
+        (peer or browser).new_context() as bc,
+    ):
+        a, b = ac.new_page(), bc.new_page()
+        dropped = []
+
+        def miss_ack(client):
+            upstream = client.connect_to_server()
+
+            def receive(message):
+                frame = json.loads(message)
+                if (
+                    frame["type"] == "action_ack"
+                    and frame.get("accepted")
+                    and not dropped
+                ):
+                    dropped.append(frame["action_id"])
+                else:
+                    client.send(message)
+
+            upstream.on_message(receive)
+
+        b.route_web_socket("**/ws", miss_ack)
+        for page in (a, b):
+            page.goto(base)
         a.get_by_role("button", name="Create room").click()
         expect(a.get_by_role("heading", name="Waiting for opponent")).to_be_visible()
         b.get_by_label("Room code").fill(a.locator("#room-code").inner_text())
         b.get_by_role("button", name="Join room").click()
-        wait_text(a, "#your-stack", "495 chips")
-        wait_text(b, "#your-stack", "490 chips")
-        a.get_by_role("button", name="Fold", exact=True).press("Enter")
-        wait_text(b, "#result-title", "Player B wins by fold")
-        wait_text(a, "#your-stack", "495 chips")
-        wait_text(b, "#your-stack", "505 chips")
-        for page in (a, b):
-            wait_text(page, "#match-completed", "1")
-            expect(page.locator("#match-hands li")).to_contain_text("15 chips awarded")
-        for page in (a, b):
-            page.get_by_role("button", name="Ready", exact=True).click()
-            expect(page.locator("#opponent-cards .face")).to_have_count(0)
-        wait_text(a, "#game-title", "Hand 2 · Preflop")
-        wait_text(b, "#your-stack", "500 chips")
-        wait_text(a, "#your-stack", "485 chips")
-        wait_text(b, "#pot", "15 chips")
+        a.get_by_role("button", name="All in · 495", exact=True).click()
+        b.get_by_role("button", name="Call · 490", exact=True).click()
+        expect(a.locator("#board .face")).to_have_count(5)
         a.reload()
-        wait_text(a, "#game-title", "Hand 2 · Preflop")
-        wait_text(a, "#match-completed", "1")
-        expect(a.locator("#match-hands li")).to_contain_text(
-            "Hand 1 · Opponent won by fold"
-        )
-        b.get_by_role("button", name="Call · 5", exact=True).click()
-        wait_text(a, "#pot", "20 chips")
-        a.get_by_role("button", name="Check", exact=True).click()
-        for stage, cards in (("Flop", 3), ("Turn", 4), ("River", 5)):
-            for page in (a, b):
-                wait_text(page, "#game-title", f"Hand 2 · {stage}")
-                expect(page.locator("#board .face")).to_have_count(cards)
-                expect(page.locator("#opponent-cards .face")).to_have_count(0)
-            a.get_by_role("button", name="Check", exact=True).click()
-            b.get_by_role("button", name="Check", exact=True).click()
-        for page in (a, b):
-            wait_text(page, "#match-completed", "2")
-            wait_text(page, "#pot", "0 chips")
-            expect(page.locator("#opponent-cards .face")).to_have_count(2)
-            expect(page.locator("#match-hands li").last).to_contain_text(
-                "20 chips awarded"
+        for page, own in (
+            (a, {"Jack of hearts", "Ten of clubs"}),
+            (b, {"Jack of diamonds", "Ten of diamonds"}),
+        ):
+            wait_text(page, "#result-title", "Showdown tie")
+            expect(page.locator("#result-detail")).to_contain_text("straight")
+            expect(page.locator("#your-cards .winning-card")).to_have_count(2)
+            expect(page.locator("#opponent-cards .winning-card")).to_have_count(0)
+            expect(page.locator("#board .winning-card")).to_have_count(3)
+            assert (
+                set(
+                    page.locator("#your-cards .winning-card").evaluate_all(
+                        "nodes => nodes.map(node => node.getAttribute('aria-label'))"
+                    )
+                )
+                == own
             )
-        outcome = a.locator("#result-title").inner_text()
-        wait_text(b, "#result-title", outcome)
-        ending = {
-            "Player A wins at showdown": (505, 495),
-            "Player B wins at showdown": (485, 515),
-            "Showdown tie": (495, 505),
-        }[outcome]
-        for page, stack in zip((a, b), ending, strict=True):
-            wait_text(page, "#your-stack", f"{stack} chips")
+            wait_text(page, "#your-stack", "500 chips")
+            wait_text(page, "#match-completed", "1")
+            expect(page.locator("#match-hands li")).to_contain_text(
+                "1000 chips awarded"
+            )
+        assert len(dropped) == 1
+        expect(b.get_by_role("button", name="Ready", exact=True)).to_be_enabled(
+            timeout=9_000
+        )
+        a.get_by_role("button", name="Ready", exact=True).click()
+        expect(b.locator("#opponent-markers")).to_contain_text("Ready")
+        b.get_by_role("button", name="Ready", exact=True).click()
+        for page in (a, b):
+            wait_text(page, "#game-title", "Hand 2 · Preflop")
+            expect(page.locator(".winning-card")).to_have_count(0)
+            expect(page.locator("#opponent-cards .face")).to_have_count(0)
         print(
-            "installed app: 7 assets, independent seats, fold 495/505, Ready and"
-            " refresh recover history, randomly dealt second hand settles 20 at showdown",
+            "stack_percent: exact straight tie highlights five cards per seat, dropped acknowledgment recovers once, next hand clears highlights",
             flush=True,
         )
 
@@ -586,6 +752,7 @@ def main():
             "forms",
             "zoom",
             "installed",
+            "stack-browser",
             "input",
             "suspension",
             "rehearsal",
@@ -595,7 +762,7 @@ def main():
         required=True,
     )
     parser.add_argument("--url", default="http://127.0.0.1:8000")
-    parser.add_argument("--peer", choices=("firefox", "webkit"), default="firefox")
+    parser.add_argument("--peer", choices=("firefox", "webkit"))
     args = parser.parse_args()
     with sync_playwright() as playwright:
         if args.case == "zoom":
@@ -614,14 +781,25 @@ def main():
         print(f"{args.engine} {browser.version}", flush=True)
         try:
             if args.case == "mixed":
-                peer = getattr(playwright, args.peer).launch()
+                peer_name = args.peer or "firefox"
+                peer = getattr(playwright, peer_name).launch()
                 try:
-                    print(f"{args.peer} {peer.version}", flush=True)
+                    print(f"{peer_name} {peer.version}", flush=True)
                     extended(browser, peer)
                 finally:
                     peer.close()
             elif args.case == "installed":
                 installed_app(browser, args.url.rstrip("/"))
+            elif args.case == "stack-browser":
+                with server("room_lifecycle") as base:
+                    if args.peer:
+                        with getattr(playwright, args.peer).launch() as peer:
+                            print(f"{args.peer} {peer.version}", flush=True)
+                            installed_app(browser, base, peer)
+                            stack_tie(browser, peer)
+                    else:
+                        installed_app(browser, base)
+                        stack_tie(browser)
             else:
                 {
                     "history": history,
